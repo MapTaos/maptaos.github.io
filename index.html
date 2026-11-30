@@ -192,6 +192,71 @@ html {
   background: var(--page);
 }
 
+.medallero-continentes-mes {
+  font-size: 12px;
+}
+
+.medallero-continentes-mes h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  padding: 4px;
+  border-top: 2px solid var(--line-slate);
+  background: var(--table-heading);
+  font-size: inherit;
+}
+
+.medallero-continentes-mes h3 span:first-child {
+  text-transform: capitalize;
+}
+
+.medallero-continentes-cuadricula {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  padding: 5px 0;
+}
+
+@media (max-width: 420px) {
+  .medallero-continentes-cuadricula {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.medallero-continentes-cuadricula section {
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--divider-subtle);
+  border-radius: 5px;
+}
+
+.medallero-continentes-cuadricula h4 {
+  margin: 0;
+  padding: 3px 4px;
+  border-bottom: 1px solid var(--divider-subtle);
+  font-size: inherit;
+}
+
+.medallero-continentes-cuadricula ul {
+  list-style: none;
+  margin: 0;
+  padding: 0 4px;
+}
+
+.medallero-continentes-cuadricula li {
+  display: grid;
+  grid-template-columns: 17px minmax(0, 1fr);
+  align-items: center;
+  gap: 2px;
+  padding: 2px 0;
+}
+
+.medallero-continentes-cuadricula li + li {
+  border-top: 1px solid var(--divider-subtle);
+}
+
 .medallero-mensual-tabla {
   width: 100%;
   table-layout: fixed;
@@ -252,12 +317,14 @@ html {
   text-transform: capitalize;
 }
 
+.medallero-continentes-mes .medallero-provisional,
 .medallero-mensual-tabla .medallero-provisional {
   color: var(--text-secondary);
   font-size: 11px;
   font-weight: 600;
 }
 
+.medallero-continentes-mes button,
 .medallero-mensual-tabla button {
   display: block;
   width: 100%;
@@ -275,6 +342,7 @@ html {
   cursor: pointer;
 }
 
+.medallero-continentes-mes button.nombre-jugador-actual,
 .medallero-mensual-tabla button.nombre-jugador-actual {
   font-weight: 700;
 }
@@ -8497,193 +8565,72 @@ while (true) {
   });
 
 
-  const nombresMeses = [
-    "ENERO", "FEBRERO", "MARZO", "ABRIL",
-    "MAYO", "JUNIO", "JULIO", "AGOSTO",
-    "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"
-  ];
-
-  const continentes = [
-    "África",
-    "América",
-    "Asia",
-    "Europa",
-    "Oceanía"
-  ];
-
-  const fechaActual = fechaMadridISO();
-
-  const inicioMesActual =
-    `${fechaActual.slice(0, 7)}-01`;
-
+  const continentes = ["África", "América", "Asia", "Europa", "Oceanía"];
   const medallas = [
-    { posicion: 1, simbolo: "🥇" },
-    { posicion: 2, simbolo: "🥈" },
-    { posicion: 3, simbolo: "🥉" }
+    { posicion: 1, simbolo: "🥇", nombre: "Oro" },
+    { posicion: 2, simbolo: "🥈", nombre: "Plata" },
+    { posicion: 3, simbolo: "🥉", nombre: "Bronce" }
   ];
+  const formatoMes = new Intl.DateTimeFormat("es-ES", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC"
+  });
+  const inicioMesActual = fechaMadridISO().slice(0, 7) + "-01";
 
-  let html = "";
+  contenedor.innerHTML = Object.entries(meses)
+    .sort(([mesA], [mesB]) => mesB.localeCompare(mesA))
+    .map(([inicioMes, podios]) => {
+      const fecha = new Date(inicioMes + "T00:00:00Z");
+      const partes = formatoMes.formatToParts(fecha);
+      const mes = partes.find(parte => parte.type === "month").value;
+      const anio = partes.find(parte => parte.type === "year").value;
 
-  Object.keys(meses)
-    .sort((a, b) => b.localeCompare(a))
-    .forEach((inicioMes, indiceMes) => {
+      const bloques = continentes.map(continente => {
+        const podio = podios[continente] || {};
+        const filas = medallas.map(({ posicion, simbolo, nombre }) => {
+          const jugadores = podio[posicion] || [];
+          const icono = `<span role="img" aria-label="${nombre}">${simbolo}</span>`;
 
-      const [anio, mes] =
-        inicioMes.split("-").map(Number);
+          if (jugadores.length === 0) {
+            return `<li>${icono}<span>—</span></li>`;
+          }
 
-      const esMesActual =
-        inicioMes === inicioMesActual;
+          return jugadores.map(jugador => {
+            const alias = String(jugador.alias || jugador.nombre || "")
+              .replace(/&/g, "&amp;")
+              .replace(/</g, "&lt;")
+              .replace(/>/g, "&gt;")
+              .replace(/"/g, "&quot;")
+              .replace(/'/g, "&#39;");
 
-      html += `
-        <div style="
-          ${indiceMes > 0
-            ? "border-top:1px solid var(--divider-table); padding-top:16px;"
-            : ""}
-          margin-bottom:10px;
-        ">
+            return `
+              <li>
+                ${icono}
+                <button
+                  type="button"
+                  class="${claseNombreJugador(jugador.jugador_id)}"
+                  data-jugador-id="${Number(jugador.jugador_id)}"
+                  onclick="abrirPerfilJugador(Number(this.dataset.jugadorId), this.textContent.trim())"
+                >${alias}</button>
+              </li>
+            `;
+          }).join("");
+        }).join("");
 
-          <div style="
-            font-size:13px;
-            font-weight:700;
-            margin-bottom:9px;
-          ">
-            ${nombresMeses[mes - 1]} ${anio}
-            ${esMesActual
-              ? '<span style="font-weight:500; color:var(--text-secondary);"> · PROVISIONAL</span>'
-              : ""}
-          </div>
+        return `<section><h4>${continente}</h4><ul>${filas}</ul></section>`;
+      }).join("");
+
+      return `
+        <section class="medallero-continentes-mes">
+          <h3>
+            <span>${mes} ${anio}</span>
+            ${inicioMes === inicioMesActual ? '<span class="medallero-provisional">Provisional</span>' : ""}
+          </h3>
+          <div class="medallero-continentes-cuadricula">${bloques}</div>
+        </section>
       `;
-
-
-// Cabecera de medallas
-html += `
-  <div style="
-    display:grid;
-    grid-template-columns:repeat(3, minmax(0, 1fr));
-    gap:4px;
-    align-items:center;
-    text-align:center;
-    margin-bottom:5px;
-  ">
-    <div style="font-size:20px;">🥇</div>
-    <div style="font-size:20px;">🥈</div>
-    <div style="font-size:20px;">🥉</div>
-  </div>
-`;
-
-
-continentes.forEach(continente => {
-
-  const podio =
-    meses[inicioMes][continente] || {};
-
-html += `
-  <div style="
-    margin-bottom:2px;
-    overflow:hidden;
-  ">
-
-    <div style="
-      background:var(--table-heading);
-      text-align:center;
-      font-size:13px;
-      font-weight:700;
-      padding:3px 2px;
-    ">
-      ${continente.toUpperCase()}
-    </div>
-
-    <div style="
-      display:grid;
-      grid-template-columns:repeat(3, minmax(0, 1fr));
-      align-items:stretch;
-      
-      border-radius:8px;
-      overflow:hidden;
-    ">
-`;
-
-
-medallas.forEach((medalla, indiceMedalla) => {
-
-  const jugadores = podio[medalla.posicion] || [];
-
-  if (jugadores.length === 0) {
-    html += `
-      <div style="
-        text-align:center;
-        color:var(--text-quiet);
-        font-size:12px;
-        padding:4px 2px 5px;
-        ${indiceMedalla > 0 ? "border-left:2px solid var(--medal-divider);" : ""}
-      ">
-        —
-      </div>
-    `;
-    return;
-  }
-
-  const nombresJugadores = jugadores.map(jugador => {
-
-    const nombre = jugador.alias || jugador.nombre;
-
-    const nombreParaClick = nombre
-      .replace(/\\/g, "\\\\")
-      .replace(/'/g, "\\'");
-
-    return `
-      <div
-        class="${claseNombreJugador(jugador.jugador_id)}"
-        data-jugador-id="${Number(jugador.jugador_id)}"
-        onclick="abrirPerfilJugador(Number(this.dataset.jugadorId), this.textContent.trim())"
-        style="
-          font-weight:600;
-          font-size:12px;
-          padding:3px 1px;
-          white-space:normal;
-          overflow-wrap:anywhere;
-          cursor:pointer;
-        "
-      >        
-        ${String(nombre || "")
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;")
-          .replace(/'/g, "&#39;")}
-      </div>
-    `;
-  }).join("");
-
-  html += `
-    <div style="
-      min-width:0;
-      text-align:center;
-      padding:2px 2px 4px;
-      line-height:1.15;
-      ${indiceMedalla > 0 ? "border-left:2px solid var(--medal-divider);" : ""}
-    ">
-      ${nombresJugadores}
-    </div>
-  `;
-
-});
-
-
-  html += `
-      </div>
-    </div>
-  `;
-
-});
-
-      html += `
-        </div>
-      `;
-
-    });
-
-  contenedor.innerHTML = html;
+    }).join("");
 }
   
 
