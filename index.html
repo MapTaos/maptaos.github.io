@@ -6178,7 +6178,7 @@ if (btnMesAnterior) {
             </span>
 
             <strong class="puntuacion-ranking">
-              ${fila.puntos}
+              ${Number(fila.puntos).toLocaleString("es-ES", { useGrouping: true })}
             </strong>
 
           </div>
