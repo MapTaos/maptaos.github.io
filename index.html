@@ -192,6 +192,13 @@ html {
   background: var(--page);
 }
 
+.nombre-jugador-actual {
+  color: var(--text-link) !important;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 [data-tema="oscuro"] :is(h1, .home-section-title) {
   color: var(--heading-accent);
 }
@@ -3805,6 +3812,14 @@ const supabaseClient =
   );
 
 let jugadorActual = null;
+
+function claseNombreJugador(jugadorId) {
+  return jugadorId != null &&
+    jugadorActual?.id != null &&
+    String(jugadorId) === String(jugadorActual.id)
+      ? "nombre-jugador-actual"
+      : "";
+}
 let resultadoPendiente = null;
 
 const loginView =
@@ -5297,6 +5312,7 @@ if (filaAnterior) {
 
 
 <strong
+  class="${claseNombreJugador(fila.jugador_id)}"
   data-jugador-id="${Number(fila.jugador_id)}"
   style="cursor:pointer; border-radius:4px;"
   onclick="
@@ -5960,6 +5976,7 @@ if (btnMesAnterior) {
         
           
           <strong
+            class="${claseNombreJugador(fila.jugador_id)}"
             data-jugador-id="${Number(fila.jugador_id)}"
             style="cursor:pointer; border-radius:4px;"
             onclick="
@@ -6249,6 +6266,7 @@ const fechaAyer = new Date(
             
           <strong
             style="cursor:pointer;"
+            class="${claseNombreJugador(jugador.id)}"
             data-jugador-id="${Number(jugador.id)}"
             onclick="abrirPerfilJugador(
               Number(this.dataset.jugadorId),
@@ -6656,6 +6674,7 @@ while (true) {
           
         <strong
           style="cursor:pointer;"
+          class="${claseNombreJugador(jugador.id)}"
           data-jugador-id="${Number(jugador.id)}"
           onclick="abrirPerfilJugador(
             Number(this.dataset.jugadorId),
@@ -6971,6 +6990,7 @@ clasificacion.forEach((jugador, indice) => {
 
   const celdaNombre = document.createElement("div");
   celdaNombre.textContent = nombre;
+  celdaNombre.className = claseNombreJugador(jugador.id);
 
   celdaNombre.style.cssText = `
     min-width:0;
@@ -7238,6 +7258,7 @@ async function cargarMedalleroMensual() {
               ">
                 
               <div
+                class="${claseNombreJugador(jugador.jugador_id)}"
                 data-jugador-id="${Number(jugador.jugador_id)}"
                 onclick="abrirPerfilJugador(
                   Number(this.dataset.jugadorId),
@@ -7485,6 +7506,7 @@ while (true) {
         </div>
 
         <div
+          class="${claseNombreJugador(jugador.jugador_id)}"
           data-jugador-id="${Number(jugador.jugador_id)}"
           onclick="abrirPerfilJugador(Number(this.dataset.jugadorId), this.textContent.trim())"
           style="
@@ -7743,6 +7765,7 @@ while (true) {
         </div>
 
         <div
+          class="${claseNombreJugador(jugador.jugador_id)}"
           data-jugador-id="${Number(jugador.jugador_id)}"
           onclick="abrirPerfilJugador(Number(this.dataset.jugadorId), this.textContent.trim())"
 
@@ -8032,6 +8055,7 @@ async function cargarMedalleroPorContinente() {
             text-overflow:ellipsis;
           ">
             <span
+              class="${claseNombreJugador(jugador.id)}"
               data-jugador-id="${Number(jugador.id)}"
               onclick="abrirPerfilJugador(Number(this.dataset.jugadorId), this.textContent.trim())"
               style="cursor:pointer;"
@@ -8234,6 +8258,7 @@ contenedor.innerHTML =
                 color:var(--text-muted-full);
               ">${medalla || fila.posicion}</span> 
             <strong
+              class="${claseNombreJugador(fila.jugador_id)}"
               data-jugador-id="${Number(fila.jugador_id)}"
               onclick="abrirPerfilJugador(
                 Number(this.dataset.jugadorId),
@@ -8571,6 +8596,7 @@ medallas.forEach((medalla, indiceMedalla) => {
 
     return `
       <div
+        class="${claseNombreJugador(jugador.jugador_id)}"
         data-jugador-id="${Number(jugador.jugador_id)}"
         onclick="abrirPerfilJugador(Number(this.dataset.jugadorId), this.textContent.trim())"
         style="
@@ -9325,6 +9351,7 @@ contenedor.innerHTML = ranking
             </strong>
         
             <strong
+              class="${claseNombreJugador(fila.jugador_id)}"
               data-jugador-id="${Number(fila.jugador_id)}"
               onclick="abrirPerfilJugador(
                 Number(this.dataset.jugadorId),
@@ -9525,6 +9552,7 @@ async function cargarMediaHistorica() {
               </span>
 
               <strong
+                class="${claseNombreJugador(fila.jugador_id)}"
                 onclick="abrirPerfilJugador(${fila.jugador_id}, '${nombre}')"
                 style="
                   cursor:pointer;
@@ -13935,6 +13963,7 @@ const textoRondas = puntos
   </strong>
 
 <strong
+  class="${claseNombreJugador(fila.jugador_id)}"
   onclick="abrirPerfilJugador(${fila.jugador_id}, '${nombre}')"
   style="
     cursor:pointer;
@@ -14157,6 +14186,7 @@ top50.forEach((fila, i) => {
               </strong>
 
               <strong
+                class="${claseNombreJugador(fila.jugador_id)}"
                 onclick="abrirPerfilJugador(${fila.jugador_id}, '${nombre}')"
                 style="
                   cursor:pointer;
@@ -15605,8 +15635,8 @@ async function cargarAdminJugadores() {
     return `
       <tr style="border-bottom:1px solid var(--divider);">
         <td style="padding:8px 5px;">${escaparHTML(jugador.id)}</td>
-        <td style="padding:8px 5px;">${escaparHTML(jugador.nombre)}</td>
-        <td style="padding:8px 5px;">${escaparHTML(jugador.alias)}</td>
+        <td class="${claseNombreJugador(jugador.id)}" style="padding:8px 5px;">${escaparHTML(jugador.nombre)}</td>
+        <td class="${claseNombreJugador(jugador.id)}" style="padding:8px 5px;">${escaparHTML(jugador.alias)}</td>
         <td style="padding:8px 5px;white-space:nowrap;">${fechaAlta}</td>
         <td style="padding:8px 5px;">${jugador.activo === true ? "Activo" : "Inactivo"}</td>
         <td style="padding:8px 5px;text-align:center;">${escaparHTML(jugador.ultimo_aviso_visto ?? "—")}</td>
