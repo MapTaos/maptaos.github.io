@@ -197,7 +197,16 @@ html {
   table-layout: fixed;
   border-collapse: collapse;
   text-align: left;
-  font-size: 13px;
+  font-size: 12px;
+}
+
+.medallero-mensual-tabla thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .medallero-mensual-tabla col:first-child {
@@ -214,7 +223,7 @@ html {
 }
 
 .medallero-mensual-tabla td {
-  border-bottom: 1px solid var(--divider);
+  border-bottom: 1px solid var(--divider-subtle);
 }
 
 .medallero-mensual-tabla td:first-child {
@@ -7316,7 +7325,7 @@ async function cargarMedalleroMensual() {
       <thead>
         <tr>
           <th scope="col" aria-label="Medalla"></th>
-          <th scope="col">Jugador</th>
+          <th scope="col" aria-label="Jugador"></th>
           <th scope="col">Puntos</th>
         </tr>
       </thead>
