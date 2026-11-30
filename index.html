@@ -3665,6 +3665,8 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 </h2>
     
   <style>
+    #btnContinentesAnterior:disabled,
+    #btnContinentesSiguiente:disabled,
     #historialMesAnterior:disabled,
     #historialMesSiguiente:disabled {
       background: var(--surface-disabled) !important;
@@ -8114,7 +8116,23 @@ async function cargarRankingContinentes() {
 
   const [anioActual, mesActual] =
     fechaMadrid.split("-").map(Number);
-  
+
+  const primerAnio = 2026;
+  const primerMes = 10;
+  const primerDesplazamiento = Math.min(0,
+    (primerAnio - anioActual) * 12 + primerMes - mesActual
+  );
+
+  desplazamientoMesContinentes = Math.max(
+    primerDesplazamiento,
+    Math.min(0, desplazamientoMesContinentes)
+  );
+
+  document.getElementById("btnContinentesAnterior").disabled =
+    desplazamientoMesContinentes === primerDesplazamiento;
+  document.getElementById("btnContinentesSiguiente").disabled =
+    desplazamientoMesContinentes === 0;
+
   const fechaSeleccionada =
     new Date(
       anioActual,
@@ -8143,13 +8161,6 @@ async function cargarRankingContinentes() {
   if (tituloContinentes) {
     tituloContinentes.textContent =
       `🌍 Continentes · ${nombresMesesCompletos[mes - 1]} ${anio}`;
-  }
-  const btnContinentesSiguiente =
-    document.getElementById("btnContinentesSiguiente");
-  
-  if (btnContinentesSiguiente) {
-    btnContinentesSiguiente.disabled =
-      desplazamientoMesContinentes === 0;
   }
   const { data, error } =
     await supabaseClient
