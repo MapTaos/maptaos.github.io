@@ -192,6 +192,84 @@ html {
   background: var(--page);
 }
 
+.medallero-mensual-tabla {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+
+.medallero-mensual-tabla col:first-child {
+  width: 30px;
+}
+
+.medallero-mensual-tabla col:last-child {
+  width: 72px;
+}
+
+.medallero-mensual-tabla th,
+.medallero-mensual-tabla td {
+  padding: 4px;
+}
+
+.medallero-mensual-tabla td {
+  border-bottom: 1px solid var(--divider);
+}
+
+.medallero-mensual-tabla td:first-child {
+  text-align: center;
+}
+
+.medallero-mensual-tabla th[scope="col"]:last-child,
+.medallero-mensual-tabla td:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.medallero-mensual-tabla .medallero-mes th {
+  border-top: 2px solid var(--line-slate);
+  background: var(--table-heading);
+}
+
+.medallero-mensual-tabla .medallero-mes th > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.medallero-mensual-tabla .medallero-mes span:first-child {
+  text-transform: capitalize;
+}
+
+.medallero-mensual-tabla .medallero-provisional {
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.medallero-mensual-tabla button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.medallero-mensual-tabla button.nombre-jugador-actual {
+  font-weight: 700;
+}
+
 .nombre-jugador-actual {
   color: var(--text-link) !important;
   font-weight: 700;
@@ -7161,151 +7239,90 @@ async function cargarMedalleroMensual() {
       meses[fila.inicio_mes][fila.posicion].push(fila);
       });
 
-  const nombresMeses = [
-    "ENERO", "FEBRERO", "MARZO", "ABRIL",
-    "MAYO", "JUNIO", "JULIO", "AGOSTO",
-    "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"
+  const formatoMes = new Intl.DateTimeFormat("es-ES", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC"
+  });
+  const formatoPuntos = new Intl.NumberFormat("es-ES");
+  const inicioMesActual = fechaMadridISO().slice(0, 7) + "-01";
+  const medallas = [
+    { posicion: 1, simbolo: "🥇", nombre: "Oro" },
+    { posicion: 2, simbolo: "🥈", nombre: "Plata" },
+    { posicion: 3, simbolo: "🥉", nombre: "Bronce" }
   ];
 
-  const fechaActual = fechaMadridISO();
+  const grupos = Object.entries(meses)
+    .sort(([mesA], [mesB]) => mesB.localeCompare(mesA))
+    .map(([inicioMes, podio]) => {
+      const fecha = new Date(inicioMes + "T00:00:00Z");
+      const mes = formatoMes.formatToParts(fecha);
+      const nombreMes = mes.find(parte => parte.type === "month").value;
+      const anio = mes.find(parte => parte.type === "year").value;
 
-  const inicioMesActual =
-    `${fechaActual.slice(0, 7)}-01`;
+      const filas = medallas.map(({ posicion, simbolo, nombre }) => {
+        const jugadores = podio[posicion] || [];
+        const medalla = `<td aria-label="${nombre}">${simbolo}</td>`;
 
-  let html = "";
+        if (jugadores.length === 0) {
+          return `<tr>${medalla}<td>—</td><td>—</td></tr>`;
+        }
 
-  Object.keys(meses)
-    .sort((a, b) => b.localeCompare(a))
-    .forEach((inicioMes, indice) => {
+        return jugadores.map(jugador => {
+          const alias = String(jugador.alias || jugador.nombre || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
 
-      const [anio, mes] =
-        inicioMes.split("-").map(Number);
+          return `
+            <tr>
+              ${medalla}
+              <td>
+                <button
+                  type="button"
+                  class="${claseNombreJugador(jugador.jugador_id)}"
+                  data-jugador-id="${Number(jugador.jugador_id)}"
+                  onclick="abrirPerfilJugador(Number(this.dataset.jugadorId), this.textContent.trim())"
+                >${alias}</button>
+              </td>
+              <td>${formatoPuntos.format(Number(jugador.puntos))}</td>
+            </tr>
+          `;
+        }).join("");
+      }).join("");
 
-      const esMesActual =
-        inicioMes === inicioMesActual;
-
-      const podio = meses[inicioMes];
-
-      const medallas = [
-        { posicion: 1, simbolo: "🥇" },
-        { posicion: 2, simbolo: "🥈" },
-        { posicion: 3, simbolo: "🥉" }
-      ];
-
-      html += `
-        <div style="
-          ${indice > 0
-            ? "border-top:1px solid var(--divider-table); padding-top:16px;"
-            : ""}
-          margin-bottom:6px;
-        ">
-
-          <div style="
-            font-size:13px;
-            font-weight:700;
-            margin-bottom:7px;
-          ">
-            ${nombresMeses[mes - 1]} ${anio}
-            ${esMesActual
-              ? '<span style="font-weight:500; color:var(--text-secondary);"> · PROVISIONAL</span>'
-              : ""}
-          </div>
-
-          <div style="
-            display:grid;
-            grid-template-columns:repeat(3, minmax(0, 1fr));
-            gap:6px;
-            text-align:center;
-          ">
-
-        ${medallas.map(medalla => {
-
-  const jugadores = podio[medalla.posicion] || [];
-
-  return `
-    <div style="
-      min-width:0;
-      text-align:center;
-      
-      border-radius:10px;
-      padding:6px 3px 5px;
-    ">
-      <div style="font-size:22px;">
-        ${medalla.simbolo}
-      </div>
-
-      ${jugadores.length === 0
-        ? `
-          <div style="
-            margin-top:5px;
-            color:var(--text-quiet);
-          ">
-            —
-          </div>
-        `
-        : jugadores.map(jugador => {
-
-            const nombre = jugador.alias || jugador.nombre;
-
-            const nombreParaClick = nombre
-              .replace(/\\/g, "\\\\")
-              .replace(/'/g, "\\'");
-
-            return `
-              <div style="
-                margin-top:7px;
-                ${jugadores.length > 1
-                  ? "border-top:1px solid var(--divider-table); padding-top:5px;"
+      return `
+        <tbody>
+          <tr class="medallero-mes">
+            <th scope="rowgroup" colspan="3">
+              <div>
+                <span>${nombreMes} ${anio}</span>
+                ${inicioMes === inicioMesActual
+                  ? '<span class="medallero-provisional">Provisional</span>'
                   : ""}
-              ">
-                
-              <div
-                class="${claseNombreJugador(jugador.jugador_id)}"
-                data-jugador-id="${Number(jugador.jugador_id)}"
-                onclick="abrirPerfilJugador(
-                  Number(this.dataset.jugadorId),
-                  this.textContent.trim()
-                )"
-                style="
-                  font-weight:600;
-                  font-size:12px;
-                  line-height:1.15;
-                  overflow-wrap:anywhere;
-                  cursor:pointer;
-                "
-              >
-                ${String(nombre || "")
-                  .replace(/&/g, "&amp;")
-                  .replace(/</g, "&lt;")
-                  .replace(/>/g, "&gt;")
-                  .replace(/"/g, "&quot;")
-                  .replace(/'/g, "&#39;")}
               </div>
-
-
-                <div style="
-                  margin-top:4px;
-                  font-size:12px;
-                  color:var(--text-secondary);
-                ">
-                  ${Number(jugador.puntos).toLocaleString("es-ES")}
-                </div>
-              </div>
-            `;
-          }).join("")
-      }
-    </div>
-  `;
-
-}).join("")} 
-
-          </div>
-
-        </div>
+            </th>
+          </tr>
+          ${filas}
+        </tbody>
       `;
-    });
+    }).join("");
 
-  contenedor.innerHTML = html;
+  contenedor.innerHTML = `
+    <table class="medallero-mensual-tabla" aria-label="Medallero mensual">
+      <colgroup><col><col><col></colgroup>
+      <thead>
+        <tr>
+          <th scope="col" aria-label="Medalla"></th>
+          <th scope="col">Jugador</th>
+          <th scope="col">Puntos</th>
+        </tr>
+      </thead>
+      ${grupos}
+    </table>
+  `;
 }
 
 
