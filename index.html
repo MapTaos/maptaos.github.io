@@ -346,7 +346,27 @@ html {
 }
 
 .medallero-continentes-mes button.nombre-jugador-actual,
-.medallero-mensual-tabla button.estrella-partida-perfecta {
+.medallero-mensual-tabla button.titulo-con-diferencia {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.indicadores-clasificacion {
+  display: grid;
+  gap: 3px;
+  justify-items: end;
+}
+
+.indicador-diferencia {
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.estrella-partida-perfecta {
   display: inline-block;
   margin-inline-start: 5px;
   font-size: 11px;
@@ -2596,6 +2616,10 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
       <span style="text-align:center;">📊</span>
       <span id="mediaJugadoresHoy"></span>
+      <span aria-hidden="true" style="text-align:center;">↕️</span>
+      <output id="diferenciaJugadoresHoy"
+        aria-label="Diferencia entre la mayor y la menor puntuación"
+        title="Diferencia entre la mayor y la menor puntuación">—</output>
     </div>
 
 
@@ -2814,8 +2838,12 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
 <div class="card hidden" id="seccionMes">
 
-  <h2 class="home-section-title" id="tituloMes">
-    Clasificación mensual
+  <h2 class="home-section-title titulo-con-diferencia">
+    <span id="tituloMes">Clasificación mensual</span>
+    <span class="indicador-diferencia">
+      <span aria-hidden="true">↕️</span>
+      <output id="diferenciaMes" aria-label="Diferencia entre la mayor y la menor puntuación mensual" title="Diferencia entre la mayor y la menor puntuación mensual">—</output>
+    </span>
   </h2>
 
   <div style="
@@ -3399,8 +3427,12 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
 <div class="card hidden" id="seccionMejoresMarcas">
 
-  <h2 class="home-section-title">
-    🏅 Mejores marcas individuales
+  <h2 class="home-section-title titulo-con-diferencia">
+    <span>🏅 Mejores marcas individuales</span>
+    <span class="indicador-diferencia">
+      <span aria-hidden="true">↕️</span>
+      <output id="diferenciaMejoresMarcas" aria-label="Diferencia entre la mayor y la menor marca personal" title="Diferencia entre la mayor y la menor marca personal">—</output>
+    </span>
   </h2>
 
   <div id="rankingMejoresMarcas">
@@ -3412,12 +3444,15 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
 <div class="card hidden" id="seccionMediaHistorica">
 
-  <h2 class="home-section-title"
-      style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+  <h2 class="home-section-title titulo-con-diferencia">
     <span>📊 Ranking de medias</span>
-    <span id="mediaGlobalHistorica"
-          style="font-size:12px;font-weight:normal;white-space:nowrap;">
-      📊 ${mediaGlobal}
+    <span class="indicadores-clasificacion">
+      <span id="mediaGlobalHistorica"
+            style="font-size:12px;font-weight:normal;white-space:nowrap;">📊 —</span>
+      <span class="indicador-diferencia">
+      <span aria-hidden="true">↕️</span>
+      <output id="diferenciaMediaHistorica" aria-label="Diferencia entre la mayor y la menor media histórica" title="Diferencia entre la mayor y la menor media histórica">—</output>
+    </span>
     </span>
   </h2>
 
@@ -5025,6 +5060,21 @@ function banderaACodigo(bandera) {
 
 let desplazamientoDia = 0;
   
+function mostrarDiferenciaPuntuaciones(id, valores) {
+  const salida = document.getElementById(id);
+  const puntuaciones = valores
+    .filter(valor => valor != null && valor !== "")
+    .map(Number)
+    .filter(Number.isFinite);
+
+  if (salida) {
+    salida.value = puntuaciones.length >= 2
+      ? (Math.max(...puntuaciones) - Math.min(...puntuaciones))
+          .toLocaleString("es-ES", { useGrouping: true, maximumFractionDigits: 2 })
+      : "—";
+  }
+}
+
 async function cargarRankingHoy() {
 
   const rankingHoy =
@@ -5180,11 +5230,12 @@ const totalJugadores =
   const mediaJugadoresHoy =
     document.getElementById("mediaJugadoresHoy");
 
-  if (mediaJugadoresHoy) {
+  const puntuaciones = (data || [])
+    .filter(fila => fila.final_score != null && fila.final_score !== "")
+    .map(fila => Number(fila.final_score))
+    .filter(puntos => Number.isFinite(puntos));
 
-    const puntuaciones = (data || [])
-      .map(fila => Number(fila.final_score))
-      .filter(puntos => Number.isFinite(puntos));
+  if (mediaJugadoresHoy) {
 
     const media = puntuaciones.length
       ? Math.round(
@@ -5196,6 +5247,8 @@ const totalJugadores =
     mediaJugadoresHoy.textContent =
       media !== null ? `${media}` : "";
   }
+
+  mostrarDiferenciaPuntuaciones("diferenciaJugadoresHoy", error ? [] : puntuaciones);
 
   
   
@@ -5817,6 +5870,7 @@ let desplazamientoMes = 0;
   
   
 async function cargarRankingMensual() {
+  mostrarDiferenciaPuntuaciones("diferenciaMes", []);
 
   const rankingMensual =
     document.getElementById("rankingMensual");
@@ -6041,6 +6095,10 @@ if (btnMesAnterior) {
     ...filasSinResultados
   ];
 
+
+  mostrarDiferenciaPuntuaciones("diferenciaMes",
+    filasConResultados.filter(fila => Number(fila.dias_jugados) > 0).map(fila => fila.puntos)
+  );
 
   rankingMensual.innerHTML =
     clasificacionCompleta.map(fila => {
@@ -9062,6 +9120,7 @@ const aparicionesPorPais = new Map();
   
   
 async function cargarMejoresMarcas() {
+  mostrarDiferenciaPuntuaciones("diferenciaMejoresMarcas", []);
 
   const contenedor =
     document.getElementById("rankingMejoresMarcas");
@@ -9250,6 +9309,8 @@ const ranking = Object.values(porJugador)
 
     return a.fecha.localeCompare(b.fecha);
   });
+
+mostrarDiferenciaPuntuaciones("diferenciaMejoresMarcas", ranking.map(fila => fila.mejor));
 
 contenedor.innerHTML = ranking
   .map((fila, i) => {
@@ -9446,6 +9507,7 @@ contenedor.innerHTML = `
 
 
 async function cargarMediaHistorica() {
+  mostrarDiferenciaPuntuaciones("diferenciaMediaHistorica", []);
 
   const contenedor =
     document.getElementById("rankingMediaHistorica");
@@ -9495,6 +9557,8 @@ async function cargarMediaHistorica() {
   }
 
   
+  mostrarDiferenciaPuntuaciones("diferenciaMediaHistorica", data.map(fila => fila.media));
+
   // Calcular la media global de todas las partidas
   const totalPartidas = data.reduce(
     (suma, fila) => suma + Number(fila.partidas || 0),
