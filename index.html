@@ -346,7 +346,11 @@ html {
 }
 
 .medallero-continentes-mes button.nombre-jugador-actual,
-.medallero-mensual-tabla button.titulo-con-diferencia {
+.medallero-mensual-tabla button.nombre-jugador-actual {
+  font-weight: 700;
+}
+
+.home-section-title.titulo-con-diferencia {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -355,11 +359,28 @@ html {
 
 .indicadores-clasificacion {
   display: grid;
-  gap: 3px;
-  justify-items: end;
+  grid-template-columns: 18px max-content;
+  column-gap: 3px;
+  row-gap: 3px;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.indicadores-clasificacion > [aria-hidden="true"] {
+  text-align: center;
+}
+
+.indicadores-clasificacion > output {
+  text-align: right;
 }
 
 .indicador-diferencia {
+  flex-shrink: 0;
+  margin-inline-start: auto;
   color: var(--text-secondary);
   font-size: 13px;
   font-weight: 500;
@@ -3447,12 +3468,12 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
   <h2 class="home-section-title titulo-con-diferencia">
     <span>📊 Ranking de medias</span>
     <span class="indicadores-clasificacion">
-      <span id="mediaGlobalHistorica"
-            style="font-size:12px;font-weight:normal;white-space:nowrap;">📊 —</span>
-      <span class="indicador-diferencia">
+      <span aria-hidden="true">📊</span>
+      <output id="mediaGlobalHistorica" aria-label="Media global">—</output>
       <span aria-hidden="true">↕️</span>
-      <output id="diferenciaMediaHistorica" aria-label="Diferencia entre la mayor y la menor media histórica" title="Diferencia entre la mayor y la menor media histórica">—</output>
-    </span>
+      <output id="diferenciaMediaHistorica"
+        aria-label="Diferencia entre la mayor y la menor media histórica"
+        title="Diferencia entre la mayor y la menor media histórica">—</output>
     </span>
   </h2>
 
@@ -8397,7 +8418,7 @@ console.log("Total partidas:", totalPartidas);
 
   if (elementoMediaGlobal) {
     elementoMediaGlobal.textContent =
-      totalPartidas > 0 ? `📊 ${mediaGlobal}` : "📊 —";
+      totalPartidas > 0 ? String(mediaGlobal) : "—";
   }
 
 const continentes = [
@@ -9581,7 +9602,7 @@ async function cargarMediaHistorica() {
 
   if (elementoMediaGlobal) {
     elementoMediaGlobal.textContent =
-      totalPartidas > 0 ? `📊 ${mediaGlobal}` : "📊 —";
+      totalPartidas > 0 ? String(mediaGlobal) : "—";
   }
 
   
