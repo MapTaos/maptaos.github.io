@@ -906,21 +906,8 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
         cursor: not-allowed;
       }
 
-      #rankingContinentes,
-      #rankingContinentes h3,
-      #rankingContinentes [data-jugador-id] {
-        font-size: 12px;
-      }
+
       
-      #rankingContinentes h3 {
-        margin: 0;
-        line-height: 1.15;
-      }
-      
-      #rankingContinentes [data-jugador-id] {
-        line-height: 1.15;
-      }
-            
 </style>
 </head>
 
@@ -2509,8 +2496,28 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       class="hidden"
     >
 
+    <button type="button" id="btnMedallero">
+      🏅 Medalleros
+    </button>
+
+    <button type="button" id="btnEstadisticasGrupo">
+      📈 Grupo
+    </button>
+
+    <button type="button" id="btnClub100">
+      💯 Club de los 100
+    </button>
+
     <button type="button" id="btnTop20">
       🏆 Top-20 · Mes
+    </button>
+
+    <button type="button" id="btnTop50">
+      🏆 Top-50 Histórico
+    </button>
+
+    <button type="button" id="btnMediaHistorica">
+      📊 Media
     </button>
 
     <button type="button" id="btnMejoresMarcas">
@@ -2521,28 +2528,8 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       🔥 Rachas
     </button>
 
-    <button type="button" id="btnClub100">
-      💯 Club de los 100
-    </button>
-          
-    <button type="button" id="btnMediaHistorica">
-      📊 Media
-    </button>
-
-    <button type="button" id="btnMedallero">
-      🏅 Medalleros
-    </button>
-    
-    <button type="button" id="btnTop50">
-      🏆 Top-50 Histórico
-    </button>
-
     <button type="button" id="btnDificultadPaises">
       🌍 Dificultad de países
-    </button>
-      
-    <button type="button" id="btnEstadisticasGrupo">
-      📈 Grupo
     </button>
   </div> 
 </div>
@@ -8375,7 +8362,7 @@ contenedor.innerHTML =
               display:${indice >= 5 ? "none" : "flex"};
               justify-content:space-between;
               align-items:center;
-              padding:7px 0;
+              padding:3px 0;
               border-bottom:1px solid var(--divider);
             "
           >
@@ -8412,7 +8399,7 @@ contenedor.innerHTML =
         
             <div style="
               display:grid;
-              grid-template-columns:62px 48px;
+              grid-template-columns:52px 44px;
               text-align:right;
               align-items:center;
               flex-shrink:0;
@@ -8437,18 +8424,22 @@ contenedor.innerHTML =
     return `
       <div style="
         background:var(--panel);
-        border-radius:12px;
-        padding:12px;
-        margin-bottom:14px;
+        border-radius:8px;
+        padding:6px;
+        margin-bottom:6px;
+        font-size:12px;
+        line-height:1.2;
       ">
 
 <div style="
   display:flex;
   justify-content:space-between;
   align-items:center;
-  margin:0 0 6px 0;
+  margin:0 0 3px;
+  padding:0 0 3px;
+  border-bottom:1px solid var(--divider-subtle);
 ">
-  <h3 style="margin:0;">
+  <h3 style="margin:0;font-size:inherit;">
     ${continente}
   </h3>
 
@@ -8470,7 +8461,7 @@ contenedor.innerHTML =
   ">
   <div style="
     display:grid;
-    grid-template-columns:48px;
+    grid-template-columns:44px;
     text-align:right;
   ">
     <span>Jugadas</span>
@@ -8484,9 +8475,10 @@ contenedor.innerHTML =
       type="button"
       onclick="toggleContinente('${claveContinente}', this)"
       style="
-        margin-top:8px;
+        margin-top:4px;
         width:100%;
-        padding:7px;
+        padding:3px 6px;
+        font-size:12px;
         border:1px solid var(--field-border);
         border-radius:8px;
         background:var(--button-idle);
