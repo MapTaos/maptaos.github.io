@@ -1018,7 +1018,12 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       cursor:pointer;
       font-size:18px;
     "
-  >✏️</span>
+  >✏️<span
+    id="indicadorPaisNuevo"
+    hidden
+    aria-hidden="true"
+    style="position:absolute;top:-8px;right:-7px;font-size:12px;line-height:1;"
+  >⚠️</span></span>
       
   <span
     id="btnAvisos"
@@ -4160,74 +4165,112 @@ function obtenerNombrePais(codigo) {
 }
   
   
+let consultaPaisesPendientes = null;
+const paisesRevisadosPorAdmin = new Map();
+
+async function consultarPaisesPendientes() {
+  const pendientes = [];
+  const tamanoPagina = 1000;
+
+  for (let desde = 0; ; desde += tamanoPagina) {
+    const { data: pagina, error } = await supabaseClient
+      .from("rondas_dia")
+      .select("fecha,pais_1,pais_2,pais_3,pais_4,pais_5,continente_1,continente_2,continente_3,continente_4,continente_5")
+      .or("continente_1.ilike.*no reconocido*,continente_2.ilike.*no reconocido*,continente_3.ilike.*no reconocido*,continente_4.ilike.*no reconocido*,continente_5.ilike.*no reconocido*")
+      .order("fecha", { ascending: false })
+      .range(desde, desde + tamanoPagina - 1);
+
+    if (error) throw error;
+
+    for (const partida of pagina) {
+      for (let ronda = 1; ronda <= 5; ronda++) {
+        const continente = partida[`continente_${ronda}`];
+        if (!String(continente || "").toLowerCase().includes("no reconocido")) continue;
+
+        const bandera = String(partida[`pais_${ronda}`] || "").trim();
+        pendientes.push({
+          fecha: partida.fecha,
+          ronda,
+          pais: banderaACodigo(bandera) || bandera || "—"
+        });
+      }
+    }
+
+    if (pagina.length < tamanoPagina) return pendientes;
+  }
+}
+
+function obtenerPaisesPendientes() {
+  if (!consultaPaisesPendientes) {
+    consultaPaisesPendientes = consultarPaisesPendientes().finally(() => {
+      consultaPaisesPendientes = null;
+    });
+  }
+  return consultaPaisesPendientes;
+}
+
+function actualizarIndicadorPaisNuevo(pendientes, marcarRevisados = false) {
+  const adminId = jugadorActual?.id;
+  if (!jugadorActual?.es_admin || adminId == null) return;
+
+  const clave = "maptaos-paises-revisados-" + adminId;
+  const codigos = pendientes
+    .filter(({ pais }) => pais !== "—")
+    .map(({ pais }) => pais.toUpperCase());
+  let revisados = paisesRevisadosPorAdmin.get(adminId);
+
+  try {
+    const guardados = JSON.parse(localStorage.getItem(clave));
+    if (Array.isArray(guardados)) revisados = new Set(guardados);
+  } catch {
+    // Conserva lo revisado durante esta visita si el almacenamiento no está disponible.
+  }
+
+  if (!revisados || marcarRevisados) {
+    revisados = new Set([...(revisados || []), ...codigos]);
+    paisesRevisadosPorAdmin.set(adminId, revisados);
+    try {
+      localStorage.setItem(clave, JSON.stringify([...revisados]));
+    } catch {
+      // La marca de revisión sigue disponible durante esta visita.
+    }
+  }
+
+  const hayNuevo = codigos.some(codigo => !revisados.has(codigo));
+  document.getElementById("indicadorPaisNuevo").hidden = !hayNuevo;
+  document.getElementById("btnAdminAvisos").setAttribute(
+    "aria-label",
+    hayNuevo ? "Administración: nuevo país no reconocido" : "Administración"
+  );
+}
+
+async function comprobarPaisesNuevos() {
+  if (!jugadorActual?.es_admin || !jugadorActual.password_configurada) return;
+  try {
+    actualizarIndicadorPaisNuevo(await obtenerPaisesPendientes());
+  } catch (error) {
+    console.error("Error comprobando países nuevos:", error);
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) comprobarPaisesNuevos();
+});
+
 async function cargarPaisesNoReconocidos() {
   const contenido = document.getElementById("contenidoAdminNoReconocidos");
   contenido.textContent = "Consultando países...";
 
-  
-const data = [];
-const tamanoPagina = 1000;
-let desde = 0;
-
-while (true) {
-  const { data: pagina, error } = await supabaseClient
-    .from("rondas_dia")
-    .select("fecha,pais_1,pais_2,pais_3,pais_4,pais_5,continente_1,continente_2,continente_3,continente_4,continente_5")
-    .order("fecha", { ascending: false })
-    .range(desde, desde + tamanoPagina - 1);
-
-  if (error) {
+  let pendientes;
+  try {
+    pendientes = await obtenerPaisesPendientes();
+  } catch (error) {
     console.error("Error consultando países:", error);
     contenido.textContent = "❌ Error al consultar los países.";
     return;
   }
 
-  data.push(...pagina);
-
-  if (pagina.length < tamanoPagina) {
-    break;
-  }
-
-  desde += tamanoPagina;
-}
-
-
-  const pendientes = [];
-
-  for (const partida of data || []) {
-    for (let ronda = 1; ronda <= 5; ronda++) {
-      const continente = partida[`continente_${ronda}`];
-
-      if (String(continente || "").toLowerCase().includes("no reconocido")) {
-        pendientes.push({
-          fecha: partida.fecha,
-          ronda,
-          
-          pais: (() => {
-            const bandera = partida[`pais_${ronda}`] || "";
-            const caracteres = Array.from(bandera);
-          
-            if (
-              caracteres.length === 2 &&
-              caracteres.every(c =>
-                c.codePointAt(0) >= 0x1F1E6 &&
-                c.codePointAt(0) <= 0x1F1FF
-              )
-            ) {
-              return caracteres
-                .map(c => String.fromCharCode(
-                  c.codePointAt(0) - 0x1F1E6 + 65
-                ))
-                .join("");
-            }
-          
-            return bandera || "—";
-          })()
-
-        });
-      }
-    }
-  }
+  actualizarIndicadorPaisNuevo(pendientes, vistaAdminVisible === "noReconocidos");
 
   contenido.replaceChildren();
 
@@ -4904,6 +4947,7 @@ if (Number(resultadoPendiente.score) === 1000) {
     await cargarMedalleroContinentesGlobal();
     await cargarTop50Historico();
     
+    comprobarPaisesNuevos();
     resultadoPendiente = null;
   }
 );
@@ -15342,6 +15386,7 @@ selector.addEventListener("change", async () => {
   }
 
   data[`continente_${i}`] = continenteNuevo;
+  comprobarPaisesNuevos();
   alert("Continente actualizado correctamente.");
 
 });
@@ -16517,6 +16562,7 @@ async function iniciarApp() {
   
   if (jugadorActual.es_admin) {
     document.getElementById("btnAdminAvisos").style.display = "block";
+    comprobarPaisesNuevos();
     if (history.state?.maptaosVista === "admin") {
       mostrarVistaAdmin(history.state.panelAdmin);
     }
