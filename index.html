@@ -15660,7 +15660,11 @@ async function cargarAdminJugadores() {
         <td class="${claseNombreJugador(jugador.id)}" style="padding:8px 5px;">${escaparHTML(jugador.nombre)}</td>
         <td class="${claseNombreJugador(jugador.id)}" style="padding:8px 5px;">${escaparHTML(jugador.alias)}</td>
         <td style="padding:8px 5px;white-space:nowrap;">${fechaAlta}</td>
-        <td style="padding:8px 5px;">${jugador.activo === true ? "Activo" : "Inactivo"}</td>
+        <td style="padding:8px 5px;">
+          ${jugador.activo === true
+            ? "Activo"
+            : '<strong style="color:var(--text-negative);">Inactivo</strong>'}
+        </td>
         <td style="padding:8px 5px;text-align:center;">${escaparHTML(jugador.ultimo_aviso_visto ?? "—")}</td>
         <td style="padding:8px 5px;text-align:center;">
           ${jugador.password_configurada === true ? "Sí" : jugador.password_configurada === false ? "No" : "—"}
