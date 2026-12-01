@@ -357,6 +357,17 @@ html {
   gap: 8px;
 }
 
+.home-section-title.titulo-con-diferencia-debajo {
+  margin-bottom: 2px;
+  font-size: clamp(14px, 5vw, 20px);
+  white-space: nowrap;
+}
+
+.indicador-diferencia.diferencia-debajo {
+  margin-bottom: 8px;
+  text-align: right;
+}
+
 .indicadores-clasificacion {
   display: grid;
   grid-template-columns: 18px max-content;
@@ -2859,13 +2870,13 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
 <div class="card hidden" id="seccionMes">
 
-  <h2 class="home-section-title titulo-con-diferencia">
+  <h2 class="home-section-title titulo-con-diferencia-debajo">
     <span id="tituloMes">Clasificación mensual</span>
-    <span class="indicador-diferencia">
+  </h2>
+  <div class="indicador-diferencia diferencia-debajo">
       <span aria-hidden="true">↕️</span>
       <output id="diferenciaMes" aria-label="Diferencia entre la mayor y la menor puntuación mensual" title="Diferencia entre la mayor y la menor puntuación mensual">—</output>
-    </span>
-  </h2>
+  </div>
 
   <div style="
     display:flex;
@@ -3448,13 +3459,13 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
 <div class="card hidden" id="seccionMejoresMarcas">
 
-  <h2 class="home-section-title titulo-con-diferencia">
+  <h2 class="home-section-title titulo-con-diferencia-debajo">
     <span>🏅 Mejores marcas individuales</span>
-    <span class="indicador-diferencia">
+  </h2>
+  <div class="indicador-diferencia diferencia-debajo">
       <span aria-hidden="true">↕️</span>
       <output id="diferenciaMejoresMarcas" aria-label="Diferencia entre la mayor y la menor marca personal" title="Diferencia entre la mayor y la menor marca personal">—</output>
-    </span>
-  </h2>
+  </div>
 
   <div id="rankingMejoresMarcas">
     Cargando mejores marcas...
