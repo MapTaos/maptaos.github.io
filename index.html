@@ -14698,6 +14698,9 @@ window.addEventListener("popstate", (event) => {
   ) {
     volverDesdePerfil();
   }
+  mostrarVistaAdmin(
+    event.state?.maptaosVista === "admin" ? event.state.panelAdmin : null
+  );
 });
 
 async function editarAlias() {
@@ -14777,102 +14780,78 @@ document.getElementById("profileName").textContent =
 
 let avisoActualId = null;
 
-  const btnAdminAvisos =
-    document.getElementById("btnAdminAvisos");
-  
-  const adminAvisos =
-    document.getElementById("adminAvisos");
-  
-  const btnCancelarAdminAviso =
-    document.getElementById("btnCancelarAdminAviso");
-  
-const menuAdministracion =
-  document.getElementById("menuAdministracion");
+const btnAdminAvisos = document.getElementById("btnAdminAvisos");
+const menuAdministracion = document.getElementById("menuAdministracion");
+const adminAvisos = document.getElementById("adminAvisos");
+const adminPaises = document.getElementById("adminPaises");
+const adminJugadores = document.getElementById("adminJugadores");
+const adminNoReconocidos = document.getElementById("adminNoReconocidos");
 
-const btnMenuAdminAvisos =
-  document.getElementById("btnMenuAdminAvisos");
+const panelesAdmin = {
+  avisos: adminAvisos,
+  paises: adminPaises,
+  jugadores: adminJugadores,
+  noReconocidos: adminNoReconocidos
+};
+let vistaAdminVisible = null;
+
+function mostrarVistaAdmin(vista) {
+  const vistaAnterior = vistaAdminVisible;
+  vistaAdminVisible = jugadorActual?.es_admin ? vista : null;
+
+  menuAdministracion.style.display = vistaAdminVisible === "menu" ? "block" : "none";
+  for (const [nombre, panel] of Object.entries(panelesAdmin)) {
+    panel.classList.toggle("hidden", nombre !== vistaAdminVisible);
+  }
+  adminNoReconocidos.style.display = vistaAdminVisible === "noReconocidos" ? "block" : "none";
+
+  if (vistaAdminVisible === vistaAnterior) return;
+  if (vistaAdminVisible === "jugadores") cargarAdminJugadores();
+  if (vistaAdminVisible === "noReconocidos") cargarPaisesNoReconocidos();
+}
+
+function abrirVistaAdmin(vista) {
+  if (!jugadorActual?.es_admin) return;
+
+  const estado = { maptaosVista: "admin", panelAdmin: vista };
+  if (history.state?.maptaosVista === "admin") {
+    history.replaceState(estado, "");
+  } else {
+    history.pushState(estado, "");
+  }
+  mostrarVistaAdmin(vista);
+}
+
+function cerrarVistaAdmin() {
+  if (!vistaAdminVisible) return;
+  mostrarVistaAdmin(null);
+  if (history.state?.maptaosVista === "admin") history.back();
+}
 
 btnAdminAvisos.addEventListener("click", () => {
-  const abierto = menuAdministracion.style.display === "block";
-
-  menuAdministracion.style.display = abierto ? "none" : "block";
+  if (vistaAdminVisible === "menu") cerrarVistaAdmin();
+  else abrirVistaAdmin("menu");
 });
 
-btnMenuAdminAvisos.addEventListener("click", () => {
-  menuAdministracion.style.display = "none";
-  adminAvisos.classList.remove("hidden");
-});
-
-const btnMenuAdminPaises =
-  document.getElementById("btnMenuAdminPaises");
-
-const adminPaises =
-  document.getElementById("adminPaises");
-
-const btnCerrarAdminPaises =
-  document.getElementById("btnCerrarAdminPaises");
-
-btnMenuAdminPaises.addEventListener("click", () => {
-  menuAdministracion.style.display = "none";
-  adminAvisos.classList.add("hidden");
-  adminPaises.classList.remove("hidden");
-});
-
-btnCerrarAdminPaises.addEventListener("click", () => {
-  adminPaises.classList.add("hidden");
-});
-
-  document
-  .getElementById("btnCerrarAdminPaisesSuperior")
-  .addEventListener("click", () => {
-    btnCerrarAdminPaises.click();
-  });
-  
-const btnMenuAdminJugadores =
-  document.getElementById("btnMenuAdminJugadores");
-
-const adminJugadores =
-  document.getElementById("adminJugadores");
-
-const btnCerrarAdminJugadores =
-  document.getElementById("btnCerrarAdminJugadores");
-
-btnMenuAdminJugadores.addEventListener("click", () => {
-  menuAdministracion.style.display = "none";
-  adminAvisos.classList.add("hidden");
-  adminPaises.classList.add("hidden");
-  adminJugadores.classList.remove("hidden");
-
-  cargarAdminJugadores();
-});
-
-btnCerrarAdminJugadores.addEventListener("click", () => {
-  adminJugadores.classList.add("hidden");
-});
-
-
+document.getElementById("btnMenuAdminAvisos")
+  .addEventListener("click", () => abrirVistaAdmin("avisos"));
+document.getElementById("btnMenuAdminPaises")
+  .addEventListener("click", () => abrirVistaAdmin("paises"));
+document.getElementById("btnMenuAdminJugadores")
+  .addEventListener("click", () => abrirVistaAdmin("jugadores"));
 document.getElementById("btnMenuAdminNoReconocidos")
-  .addEventListener("click", () => {
-    const panel = document.getElementById("adminNoReconocidos");
+  .addEventListener("click", () => abrirVistaAdmin("noReconocidos"));
 
-    panel.classList.remove("hidden");
-    panel.style.display = "block";
-    
-    cargarPaisesNoReconocidos();
+for (const id of [
+  "btnCancelarAdminAviso",
+  "btnCerrarAdminPaises",
+  "btnCerrarAdminPaisesSuperior",
+  "btnCerrarAdminJugadores",
+  "btnCerrarAdminNoReconocidos"
+]) {
+  document.getElementById(id).addEventListener("click", cerrarVistaAdmin);
+}
 
-    document.getElementById("menuAdministracion")
-      .style.display = "none";
-  });
-
-document.getElementById("btnCerrarAdminNoReconocidos")
-  .addEventListener("click", () => {
-    const panel = document.getElementById("adminNoReconocidos");
-
-    panel.classList.add("hidden");
-    panel.style.display = "none";
-  });
-
-  
 
 // ABRIR FORMULARIO DE NUEVO JUGADOR
 document.getElementById("btnNuevoJugador")
@@ -15470,9 +15449,6 @@ btnGuardarNuevoPais.addEventListener("click", async () => {
 
 });
   
-  btnCancelarAdminAviso.addEventListener("click", () => {
-    adminAvisos.classList.add("hidden");
-  });
 
 document
   .getElementById("btnDesactivarAviso")
@@ -15494,7 +15470,7 @@ document
       return;
     }
 
-    adminAvisos.classList.add("hidden");
+    if (vistaAdminVisible === "avisos") cerrarVistaAdmin();
     avisoGeneral.classList.add("hidden");
 
     document
@@ -15529,7 +15505,7 @@ document
     }
 
     document.getElementById("textoAdminAviso").value = "";
-    adminAvisos.classList.add("hidden");
+    if (vistaAdminVisible === "avisos") cerrarVistaAdmin();
 
     await cargarAvisoGeneral();
   });
@@ -16541,6 +16517,9 @@ async function iniciarApp() {
   
   if (jugadorActual.es_admin) {
     document.getElementById("btnAdminAvisos").style.display = "block";
+    if (history.state?.maptaosVista === "admin") {
+      mostrarVistaAdmin(history.state.panelAdmin);
+    }
   }
   
   await cargarAvisoGeneral();
