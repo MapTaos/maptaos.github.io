@@ -4168,7 +4168,33 @@ function obtenerNombrePais(codigo) {
 let consultaPaisesPendientes = null;
 const paisesRevisadosPorAdmin = new Map();
 
-async function consultarPaisesPendientes() {
+const mensajeRondasAdminBloqueadas =
+  "Guarda tu resultado de hoy para consultar o corregir las rondas de hoy.";
+
+async function puedeGestionarRondasAdmin(fecha) {
+  if (!jugadorActual?.es_admin) return false;
+
+  const hoy = fechaMadridISO();
+  if (fecha !== hoy) return fecha < hoy;
+
+  try {
+    const { data, error } = await supabaseClient
+      .from("resultados")
+      .select("jugador_id")
+      .eq("jugador_id", jugadorActual.id)
+      .eq("fecha", hoy)
+      .limit(1)
+      .maybeSingle();
+
+    if (error) console.error("Error comprobando el resultado de hoy:", error);
+    return !error && Boolean(data);
+  } catch (error) {
+    console.error("Error comprobando el resultado de hoy:", error);
+    return false;
+  }
+}
+
+async function consultarPaisesPendientes(ultimaFecha) {
   const pendientes = [];
   const tamanoPagina = 1000;
 
@@ -4176,6 +4202,7 @@ async function consultarPaisesPendientes() {
     const { data: pagina, error } = await supabaseClient
       .from("rondas_dia")
       .select("fecha,pais_1,pais_2,pais_3,pais_4,pais_5,continente_1,continente_2,continente_3,continente_4,continente_5")
+      .lte("fecha", ultimaFecha)
       .or("continente_1.ilike.*no reconocido*,continente_2.ilike.*no reconocido*,continente_3.ilike.*no reconocido*,continente_4.ilike.*no reconocido*,continente_5.ilike.*no reconocido*")
       .order("fecha", { ascending: false })
       .range(desde, desde + tamanoPagina - 1);
@@ -4200,13 +4227,21 @@ async function consultarPaisesPendientes() {
   }
 }
 
-function obtenerPaisesPendientes() {
-  if (!consultaPaisesPendientes) {
-    consultaPaisesPendientes = consultarPaisesPendientes().finally(() => {
-      consultaPaisesPendientes = null;
+async function obtenerPaisesPendientes() {
+  const hoy = fechaMadridISO();
+  const puedeVerHoy = await puedeGestionarRondasAdmin(hoy);
+  const ayer = new Date(Date.parse(hoy + "T00:00:00Z") - 86400000)
+    .toISOString().slice(0, 10);
+  const ultimaFecha = puedeVerHoy ? hoy : ayer;
+
+  if (consultaPaisesPendientes?.ultimaFecha !== ultimaFecha) {
+    const consulta = { ultimaFecha };
+    consulta.promesa = consultarPaisesPendientes(ultimaFecha).finally(() => {
+      if (consultaPaisesPendientes === consulta) consultaPaisesPendientes = null;
     });
+    consultaPaisesPendientes = consulta;
   }
-  return consultaPaisesPendientes;
+  return consultaPaisesPendientes.promesa;
 }
 
 function actualizarIndicadorPaisNuevo(pendientes, marcarRevisados = false) {
@@ -15167,6 +15202,13 @@ btnConsultarRondasAdmin.addEventListener("click", async () => {
   btnConsultarRondasAdmin.disabled = true;
 
   try {
+    if (!await puedeGestionarRondasAdmin(fecha)) {
+      resultado.textContent = fecha > fechaMadridISO()
+        ? "No puedes consultar rondas de una fecha futura."
+        : mensajeRondasAdminBloqueadas;
+      return;
+    }
+
     const { data, error } = await supabaseClient
       .from("rondas_dia")
       .select(`
@@ -15307,6 +15349,10 @@ selectorPais.addEventListener("change", async () => {
   }
 
   selectorPais.disabled = true;
+  if (!await puedeGestionarRondasAdmin(fecha)) {
+    resultado.textContent = mensajeRondasAdminBloqueadas;
+    return;
+  }
 
   const { error } = await supabaseClient
     .from("rondas_dia")
@@ -15366,6 +15412,10 @@ selector.addEventListener("change", async () => {
   }
 
   selector.disabled = true;
+  if (!await puedeGestionarRondasAdmin(fecha)) {
+    resultado.textContent = mensajeRondasAdminBloqueadas;
+    return;
+  }
 
   const { data: actualizado, error } = await supabaseClient
     .from("rondas_dia")
