@@ -612,12 +612,6 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       cursor: pointer;
     }
 
-#backFromProfile {
-  width: auto;
-  padding: 10px 16px;
-  margin-bottom: 12px;
-  border:1px solid var(--control-border);
-}
     
     .btn-primary {
       background: var(--button-primary);
@@ -722,11 +716,6 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       font-size: 20px;
     }
     
-    /* Alinear los botones Volver con los títulos del Perfil */
-    #profileView .home-section-title .btn-secondary {
-      margin-top: 0;
-      margin-bottom: 0;
-    }
     .placeholder {
       background: var(--panel);
       border-radius: 12px;
@@ -3403,7 +3392,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 <!-- CABECERA DEL PERFIL -->
 <div class="card" style="margin-top:0;padding-top:6px;margin-bottom:0;">
 
-  <!-- TÍTULO Y BOTÓN VOLVER -->
+  <!-- TÍTULO Y TEMA -->
   <h2
     class="home-section-title"
     style="
@@ -3421,22 +3410,6 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
         <span data-icono-tema="oscuro" aria-hidden="true">🌙</span>
         <span data-icono-tema="claro" aria-hidden="true">☀️</span>
       </button>
-    <button
-      id="backFromProfile"
-      type="button"
-      class="btn-secondary"
-      style="
-        width:auto;
-        flex-shrink:0;
-        padding:5px 9px;
-        font-size:12px;
-        border-radius:8px;
-        background:var(--button-neutral);
-        border:1px solid var(--line-slate);
-      "
-    >
-      ← Volver
-    </button>
     </span>
   </h2>
 
@@ -3506,22 +3479,6 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       ">
     <span>📊 Estadísticas</span>
 
-    <button
-      type="button"
-      class="btn-secondary"
-      onclick="document.getElementById('backFromProfile').click()"
-      style="
-        width:auto;
-        flex-shrink:0;
-        padding:5px 9px;
-        font-size:12px;
-        border-radius:8px;
-        background:var(--button-neutral);
-        border:1px solid var(--line-slate);
-      "
-    >
-      ← Volver
-    </button>
   </h2>
 
 <div
@@ -3543,22 +3500,6 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       ">
     <span>📈 Evolución</span>
 
-    <button
-      type="button"
-      class="btn-secondary"
-      onclick="document.getElementById('backFromProfile').click()"
-      style="
-        width:auto;
-        flex-shrink:0;
-        padding:5px 9px;
-        font-size:12px;
-        border-radius:8px;
-        background:var(--button-neutral);
-        border:1px solid var(--line-slate);
-      "
-    >
-      ← Volver
-    </button>
   </h2>
 
 <!-- FONDO GRIS DE EVOLUCIÓN -->
@@ -3631,24 +3572,6 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     📊 Distribución de resultados
   </h2>
 
-  <button
-    type="button"
-    id="btnVolverDistribucion"
-    class="btn-secondary"
-    onclick="document.getElementById('backFromProfile').click()"
-    style="
-      width:auto;
-      flex-shrink:0;
-      padding:5px 10px;
-      font-size:12px;
-      background:var(--button-neutral);
-      color:var(--text-strong);
-      border:1px solid var(--line-slate);
-      border-radius:8px;
-    "
-  >
-    ← Volver
-  </button>
 
 </div>
 
@@ -3752,22 +3675,6 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
   ">
     <span>🏆 Top-10 personal</span>
 
-    <button
-      type="button"
-      class="btn-secondary"
-      onclick="document.getElementById('backFromProfile').click()"
-      style="
-        width:auto;
-        flex-shrink:0;
-        padding:5px 9px;
-        font-size:12px;
-        border-radius:8px;
-        background:var(--button-neutral);
-        border:1px solid var(--line-slate);
-      "
-    >
-      ← Volver
-    </button>
   </h2>
 
   <!-- INDICADORES TOP-10 PERSONAL -->
@@ -3818,22 +3725,6 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
   <span>📅 Historial de partidas</span>
 
-  <button
-    type="button"
-    class="btn-secondary"
-    style="
-      width:auto;
-      flex-shrink:0;
-      padding:5px 9px;
-      font-size:12px;
-      border-radius:8px;
-      background:var(--button-neutral);
-      border:1px solid var(--line-slate);
-    "
-    onclick="document.getElementById('backFromProfile').click()"
-  >
-    ← Volver
-  </button>
 
 </h2>
     
@@ -14755,19 +14646,7 @@ function volverDesdePerfil() {
 }
   
   
-// Botón Volver de MapTaos 
-document
-  .getElementById("backFromProfile")
-  .addEventListener("click", () => {
-
-    if (history.state?.maptaosVista === "perfil") {
-      history.back();
-    } else {
-      volverDesdePerfil();
-    }
-  });
-
-  // Botón Atrás de Android o del navegador
+// Botón Atrás de Android o del navegador
 window.addEventListener("popstate", (event) => {
   const profileView = document.getElementById("profileView");
 
