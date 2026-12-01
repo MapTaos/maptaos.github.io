@@ -343,7 +343,30 @@ html {
 }
 
 .medallero-continentes-mes button.nombre-jugador-actual,
-.medallero-mensual-tabla button.nombre-jugador-actual {
+.medallero-mensual-tabla button.fila-partidas-perfectas {
+  display: grid;
+  grid-template-columns: 2ch minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--divider);
+  font-size: 13px;
+}
+
+.fila-partidas-perfectas button {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.nombre-jugador-actual {
   font-weight: 700;
 }
 
@@ -2506,6 +2529,10 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       🏆 Top-20 · Mes
     </button>
 
+    <button type="button" id="btnPartidasPerfectas">
+      ⭐ Partidas perfectas
+    </button>
+
     <button type="button" id="btnTop50">
       🏆 Top-50 Histórico
     </button>
@@ -3352,6 +3379,11 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 </div>
 
 </div> 
+<div class="card hidden" id="seccionPartidasPerfectas">
+  <h2 class="home-section-title">⭐ Partidas perfectas</h2>
+  <div id="rankingPartidasPerfectas" aria-live="polite"></div>
+</div>
+
 <div class="card hidden" id="seccionMejoresMarcas">
 
   <h2 class="home-section-title">
@@ -9774,6 +9806,85 @@ if (btnTrimestreAnterior) {
 }
 
 
+async function cargarRankingPartidasPerfectas() {
+  const contenedor = document.getElementById("rankingPartidasPerfectas");
+  contenedor.textContent = "Cargando partidas perfectas…";
+
+  const jugadores = new Map();
+  const tamanoPagina = 1000;
+
+  for (let desde = 0; ; desde += tamanoPagina) {
+    const { data, error } = await supabaseClient
+      .from("resultados")
+      .select("jugador_id, jugadores(nombre, alias)")
+      .eq("final_score", 1000)
+      .gte("fecha", "2026-10-01")
+      .order("fecha", { ascending: true })
+      .order("jugador_id", { ascending: true })
+      .range(desde, desde + tamanoPagina - 1);
+
+    if (error) {
+      console.error("Error cargando partidas perfectas:", error);
+      contenedor.textContent = "No se pudo cargar la clasificación.";
+      return;
+    }
+
+    for (const fila of data || []) {
+      if (!jugadores.has(fila.jugador_id)) {
+        jugadores.set(fila.jugador_id, {
+          id: fila.jugador_id,
+          nombre: fila.jugadores?.alias || fila.jugadores?.nombre || "Jugador",
+          total: 0
+        });
+      }
+      jugadores.get(fila.jugador_id).total++;
+    }
+
+    if (!data || data.length < tamanoPagina) break;
+  }
+
+  if (!jugadores.size) {
+    contenedor.textContent = "Todavía no hay partidas perfectas.";
+    return;
+  }
+
+  const clasificacion = [...jugadores.values()].sort((a, b) =>
+    b.total - a.total ||
+    a.nombre.localeCompare(b.nombre, "es") ||
+    a.id - b.id
+  );
+  const filas = document.createDocumentFragment();
+  let puesto = 0;
+  let totalAnterior = null;
+
+  clasificacion.forEach((jugador, indice) => {
+    if (jugador.total !== totalAnterior) puesto = indice + 1;
+    totalAnterior = jugador.total;
+
+    const fila = document.createElement("div");
+    fila.className = "fila-partidas-perfectas";
+
+    const posicion = document.createElement("span");
+    posicion.textContent = puesto;
+
+    const nombre = document.createElement("button");
+    nombre.type = "button";
+    nombre.className = claseNombreJugador(jugador.id);
+    nombre.textContent = jugador.nombre;
+    nombre.addEventListener("click", () => abrirPerfilJugador(jugador.id, jugador.nombre));
+
+    const total = document.createElement("strong");
+    total.className = "puntuacion-ranking";
+    total.textContent = jugador.total.toLocaleString("es-ES", { useGrouping: true });
+    total.setAttribute("aria-label", `${total.textContent} partidas perfectas`);
+
+    fila.append(posicion, nombre, total);
+    filas.appendChild(fila);
+  });
+
+  contenedor.replaceChildren(filas);
+}
+
 async function cargarTop50Historico() {
 
   
@@ -15909,6 +16020,7 @@ function mostrarSeccionInicio(seccion) {
     mes: "seccionMes",
     top20: "seccionTop20",
     continentes: "seccionContinentes",
+    partidasPerfectas: "seccionPartidasPerfectas",
     mejoresMarcas: "seccionMejoresMarcas",
     mediaHistorica: "seccionMediaHistorica",
     rachas: "seccionRachas",
@@ -15924,6 +16036,7 @@ const botones = {
   mes: "btnMes",
   top20: "btnTop20",
   continentes: "btnContinentes",
+  partidasPerfectas: "btnPartidasPerfectas",
   mejoresMarcas: "btnMejoresMarcas",
   mediaHistorica: "btnMediaHistorica",
   rachas: "btnRachas",
@@ -15958,6 +16071,7 @@ if (botonActivo) {
 // marcar también el botón principal "Más"
 if (
   seccion === "top20" ||
+  seccion === "partidasPerfectas" ||
   seccion === "mejoresMarcas" ||
   seccion === "mediaHistorica" ||
   seccion === "rachas" ||
@@ -16043,6 +16157,13 @@ document
 document
   .getElementById("btnContinentes")
   .addEventListener("click", () => mostrarSeccionInicio("continentes"));
+
+document
+  .getElementById("btnPartidasPerfectas")
+  .addEventListener("click", () => {
+    mostrarSeccionInicio("partidasPerfectas");
+    cargarRankingPartidasPerfectas();
+  });
 
 document
   .getElementById("btnMejoresMarcas")
