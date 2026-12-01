@@ -14794,6 +14794,7 @@ function volverDesdePerfil() {
   
 // Botón Atrás de Android o del navegador
 window.addEventListener("popstate", (event) => {
+  infoCard.classList.toggle("hidden", event.state?.maptaosInfo !== true);
   const vista = event.state?.maptaosVista;
   if (navegacionMasActiva && vista !== "mas" && vista !== "perfil" && vista !== "admin") {
     navegacionMasActiva = false;
@@ -16008,19 +16009,17 @@ const infoCard =
 const btnCerrarInfo =
   document.getElementById("btnCerrarInfo");
 
-btnInfo.addEventListener(
-  "click",
-  () => {
-    infoCard.classList.remove("hidden");
+btnInfo.addEventListener("click", () => {
+  if (history.state?.maptaosInfo !== true) {
+    history.pushState({ ...history.state, maptaosInfo: true }, "");
   }
-);
+  infoCard.classList.remove("hidden");
+});
 
-btnCerrarInfo.addEventListener(
-  "click",
-  () => {
-    infoCard.classList.add("hidden");
-  }
-);
+btnCerrarInfo.addEventListener("click", () => {
+  infoCard.classList.add("hidden");
+  if (history.state?.maptaosInfo === true) history.back();
+});
   
 document
   .getElementById("btnEditarAlias")
@@ -16672,10 +16671,12 @@ async function iniciarApp() {
   }
   
   await cargarAvisoGeneral();
+  const mostrarInfoAlIniciar = history.state?.maptaosInfo === true;
   if (history.state?.maptaosVista === "mas" && !navegacionMasActiva) {
-    history.replaceState(null, "");
+    history.replaceState(mostrarInfoAlIniciar ? { maptaosInfo: true } : null, "");
   }
   mostrarSeccionInicio("hoy");
+  infoCard.classList.toggle("hidden", !mostrarInfoAlIniciar);
   await cargarRankingHoy();
   
 }
