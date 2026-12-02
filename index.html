@@ -2013,6 +2013,21 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
   ">
 
 
+    <section aria-labelledby="infoPrimerosPasos">
+      <h4 id="infoPrimerosPasos" style="margin:0 0 6px;">Primeros pasos</h4>
+      <ol style="margin:0 0 8px;padding-left:20px;">
+        <li><strong>Acepta la invitación.</strong> Abre el enlace del correo, crea tu contraseña y guárdala. Entrarás directamente en MapTaos.</li>
+        <li><strong>Juega y sube tu resultado.</strong> Entra en <a href="https://maptaos.github.io/">maptaos.github.io</a> y pulsa «Ir a MapTap.gg» para jugar. Copia el resultado, vuelve a MapTaos y pulsa «Pegar resultado».</li>
+        <li><strong>Añade el icono a la pantalla de inicio.</strong>
+          <ul style="margin:4px 0 0;padding-left:18px;">
+            <li><strong>Android (Chrome).</strong> Abre MapTaos, pulsa ⋮ → Añadir a pantalla de inicio → Instalar. Si solo aparece «Crear acceso directo», puedes usar esa opción.</li>
+            <li><strong>iPhone (Safari).</strong> Abre MapTaos, pulsa Compartir ↑ → Añadir a pantalla de inicio. Activa «Abrir como app web» si aparece y toca «Añadir».</li>
+          </ul>
+        </li>
+      </ol>
+      <p style="margin:0 0 12px;">Desde entonces, podrás entrar pulsando el icono de MapTaos.</p>
+    </section>
+
 <!-- INICIO -->
 
     <p>
@@ -9538,13 +9553,7 @@ contenedor.innerHTML = `
 }
 
 
-async function cargarMediaHistorica() {
-  mostrarDiferenciaPuntuaciones("diferenciaMediaHistorica", []);
-
-  const contenedor =
-    document.getElementById("rankingMediaHistorica");
-
-  
+async function obtenerClasificacionMedias() {
   // Recuperar todas las medias históricas por páginas
   const data = [];
   let error = null;
@@ -9556,9 +9565,10 @@ async function cargarMediaHistorica() {
       await supabaseClient
         .from("ranking_media_historica")
         .select(
-          "posicion, jugador_id, nombre, alias, media, partidas"
+          "jugador_id, nombre, alias, media, partidas"
         )
-        .order("posicion", { ascending: true })
+        .order("media", { ascending: false })
+        .order("partidas", { ascending: false })
         .order("jugador_id", { ascending: true })
         .range(desde, desde + tamanoPagina - 1);
 
@@ -9571,6 +9581,31 @@ async function cargarMediaHistorica() {
 
     if (!pagina || pagina.length < tamanoPagina) break;
   }
+
+  let posicion = 0;
+  let anterior = null;
+
+  data.forEach((fila, indice) => {
+    if (!anterior ||
+        Number(fila.media) !== Number(anterior.media) ||
+        Number(fila.partidas) !== Number(anterior.partidas)) {
+      posicion = indice + 1;
+    }
+    fila.posicion = posicion;
+    anterior = fila;
+  });
+
+  return { data, error };
+}
+
+async function cargarMediaHistorica() {
+  mostrarDiferenciaPuntuaciones("diferenciaMediaHistorica", []);
+
+  const contenedor =
+    document.getElementById("rankingMediaHistorica");
+
+  
+  const { data, error } = await obtenerClasificacionMedias();
 
   if (error) {
     console.error(error);
@@ -12370,21 +12405,13 @@ const { count: jugadoresHoy } =
     .select("*", { count: "exact", head: true })
     .eq("fecha", hoy);
 
-const { data: mediaHistoricaJugador } =
-  await supabaseClient
-    .from("ranking_media_historica")
-    .select("posicion, media")
-    .eq("jugador_id", jugadorId)
-    .maybeSingle();
+const { data: clasificacionMedias, error: errorMediasPerfil } =
+  await obtenerClasificacionMedias();
+const mediaHistoricaJugador = errorMediasPerfil ? null : clasificacionMedias.find(
+  fila => Number(fila.jugador_id) === Number(jugadorId)
+);
+const totalMediaHistorica = clasificacionMedias.length;
 
-const { count: totalMediaHistorica } =
-  await supabaseClient
-    .from("ranking_media_historica")
-    .select("*", {
-      count: "exact",
-      head: true
-    });
-  
 if (error) {
     profileContent.innerHTML =
         "No se pudieron cargar las estadísticas.";
