@@ -16795,5 +16795,19 @@ comprobarSesion();
 
 </script>
 
+<script>
+  let mapTaosEstuvoEnSegundoPlano = false;
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+      mapTaosEstuvoEnSegundoPlano = true;
+    } else if (document.visibilityState === "visible" &&
+               mapTaosEstuvoEnSegundoPlano) {
+      mapTaosEstuvoEnSegundoPlano = false;
+      window.location.reload();
+    }
+  });
+</script>
+  
 </body>
 </html> 
