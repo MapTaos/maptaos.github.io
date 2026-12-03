@@ -1005,7 +1005,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
     .perfil-media-barras {
       display: flex;
-      gap: 2px;
+      gap: 1px;
       width: max-content;
       min-width: 100%;
       justify-content: center;
@@ -1014,7 +1014,8 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     .perfil-media-barras .perfil-media-mes {
       display: grid;
       grid-template-rows: 132px auto;
-      flex: 0 0 44px;
+      flex: 0 0 auto;
+      width: 34px;
       gap: 4px;
       padding: 0;
       border: 0;
@@ -1062,7 +1063,6 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       color: var(--text-muted);
     }
 
-    .perfil-media-nota,
     .perfil-media-detalle {
       margin: 4px 0 0;
       color: var(--text-muted);
@@ -12342,7 +12342,7 @@ function mostrarEvolucionGrupo(resultados, periodo = "todo") {
 
   
   
-function tarjetaMediaMensualPerfil(resultados, mesActual) {
+function tarjetaMediaMensualPerfil(resultados) {
   const meses = new Map();
 
   for (const { fecha, final_score } of resultados) {
@@ -12372,8 +12372,7 @@ function tarjetaMediaMensualPerfil(resultados, mesActual) {
       nombre: formatoMes.format(fecha),
       etiqueta: formatoCorto.format(fecha).replace(/\.$/, ""),
       media: suma / partidas,
-      partidas,
-      provisional: clave === mesActual
+      partidas
     };
   });
 
@@ -12386,23 +12385,22 @@ function tarjetaMediaMensualPerfil(resultados, mesActual) {
         <div class="perfil-media-barras">
           ${columnas.map(mes => {
             const media = formatoMedia.format(mes.media);
-            const detalle = `${mes.nombre} · ${media} puntos · ${mes.partidas} ${mes.partidas === 1 ? "partida" : "partidas"}${mes.provisional ? " · Provisional" : ""}`;
+            const detalle = `${mes.partidas} ${mes.partidas === 1 ? "partida" : "partidas"}`;
             return `
               <button type="button" class="perfil-media-mes${mes.media === maxima ? " perfil-media-mejor" : ""}"
-                data-detalle="${detalle}" aria-label="${detalle}">
+                data-detalle="${detalle}" aria-label="${mes.nombre} · ${media} puntos">
                 <span class="perfil-media-columna" aria-hidden="true">
                   <strong class="perfil-media-valor">${media}</strong>
                   <span class="perfil-media-barra" style="--altura-mensual:${mes.media * 0.105}px"></span>
                 </span>
                 <span class="perfil-media-etiqueta" aria-hidden="true">
-                  ${mes.etiqueta}${mes.provisional ? "*" : ""}<small>${mes.clave.slice(0, 4)}</small>
+                  ${mes.etiqueta}<small>${mes.clave.slice(0, 4)}</small>
                 </span>
               </button>
             `;
           }).join("")}
         </div>
       </div>
-      ${meses.has(mesActual) ? '<p class="perfil-media-nota">*: Provisional</p>' : ""}
       <p id="perfilMediaMensualDetalle" class="perfil-media-detalle" aria-live="polite"></p>
     </section>
   `;
@@ -13267,7 +13265,7 @@ profileContent.innerHTML = `
 <!-- FIN TRES TARJETAS -->
 
   
-${tarjetaMediaMensualPerfil(resultados, hoy.slice(0, 7))}
+${tarjetaMediaMensualPerfil(resultados)}
 
 <!-- TARJETA ÚNICA DE MEDALLAS -->
 <div style="
