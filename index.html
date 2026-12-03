@@ -982,7 +982,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
 
       
-    .perfil-media-mensual {
+    .perfil-tarjeta-estadisticas {
       --barra-mensual: #898989;
       --perfil-mejor: #166534;
       --perfil-peor: #b91c1c;
@@ -994,7 +994,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       padding: 10px;
     }
 
-    :root[data-tema="oscuro"] .perfil-media-mensual {
+    :root[data-tema="oscuro"] .perfil-tarjeta-estadisticas {
       --barra-mensual: #858585;
       --perfil-mejor: #86efac;
       --perfil-peor: #fda4af;
@@ -1083,42 +1083,42 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       white-space: nowrap;
     }
 
-    .perfil-continentes-nota {
+    .perfil-estadistica-nota {
       color: var(--text-muted);
       font-size: 12px;
       text-align: left;
     }
 
-    .perfil-continentes-subtitulo {
+    .perfil-estadistica-subtitulo {
       margin: 6px 0 2px;
       color: var(--text-strong);
       font-size: 13px;
       text-align: left;
     }
 
-    .perfil-continentes-tabla {
+    .perfil-tabla-estadisticas {
       width: 100%;
       border-collapse: collapse;
       font-size: 12px;
       line-height: 1.3;
     }
 
-    .perfil-continentes-tabla th,
-    .perfil-continentes-tabla td {
+    .perfil-tabla-estadisticas th,
+    .perfil-tabla-estadisticas td {
       padding: 4px 3px;
       text-align: left;
       vertical-align: top;
     }
 
-    .perfil-continentes-tabla tbody th {
+    .perfil-tabla-estadisticas tbody th {
       white-space: nowrap;
     }
 
-    .perfil-continentes-tabla tbody tr > * {
+    .perfil-tabla-estadisticas tbody tr > * {
       border-top: 1px solid var(--divider);
     }
 
-    .perfil-continentes-tabla tbody + tbody .perfil-continentes-anio {
+    .perfil-tabla-estadisticas tbody + tbody .perfil-continentes-anio {
       border-top: 2px solid var(--divider-strong);
     }
 
@@ -1133,11 +1133,11 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       margin-top: 3px;
     }
 
-    .perfil-continentes-mejor {
+    .perfil-estadistica-mejor {
       color: var(--perfil-mejor);
     }
 
-    .perfil-continentes-peor {
+    .perfil-estadistica-peor {
       color: var(--perfil-peor);
     }
 
@@ -10867,104 +10867,61 @@ async function cargarMedallasContinentesPerfil(jugadorId) {
 
  
 
-  function dibujar(lista, contenedor) {
-
+  function dibujar(lista, contenedor, titulo, clase) {
     if (!lista.length) {
-      contenedor.textContent =
-        "Todavía no hay países con suficientes resultados.";
+      contenedor.textContent = "Todavía no hay países con suficientes resultados.";
       return;
     }
 
     contenedor.innerHTML = `
-      <div style="
-        display:grid;
-        grid-template-columns:repeat(6,minmax(0,1fr));
-        column-gap:0;
-        gap:2px;
-        padding:4px 0 8px;
-        font-size:11px;
-        font-weight:600;
-        color:var(--text-muted);
-        text-align:right;
-      ">
-        <span style="grid-column:5;text-align:center;">Media</span>
-        <span style="grid-column:6;text-align:center;">Jugadas</span>
-      </div>
-` + lista.map((dato, indice) => {
+      <table class="perfil-tabla-estadisticas" aria-labelledby="${titulo}">
+        <thead>
+          <tr><th scope="col" aria-label="País"></th><th scope="col">Media</th><th scope="col">Jugadas</th></tr>
+        </thead>
+        <tbody>
+          ${lista.map((dato, indice) => {
 
-      // Los países pueden estar guardados como códigos o banderas.
-      const valor = String(dato.pais).trim();
+            // Los países pueden estar guardados como códigos o banderas.
+            const valor = String(dato.pais).trim();
 
-      const codigoPais = [...valor]
-        .map(caracter => {
-          const codigo = caracter.codePointAt(0);
-          return codigo >= 127462 && codigo <= 127487
-            ? String.fromCharCode(codigo - 127397)
-            : caracter;
-        })
-        .join("")
-        .toUpperCase();
+            const codigoPais = [...valor]
+              .map(caracter => {
+                const codigo = caracter.codePointAt(0);
+                return codigo >= 127462 && codigo <= 127487
+                  ? String.fromCharCode(codigo - 127397)
+                  : caracter;
+              })
+              .join("")
+              .toUpperCase();
 
-      const bandera = /^[A-Z]{2}$/.test(codigoPais)
-        ? String.fromCodePoint(
-            ...[...codigoPais].map(
-              letra => 127397 + letra.charCodeAt(0)
-            )
-          )
-        : "🌍";
+            const bandera = /^[A-Z]{2}$/.test(codigoPais)
+              ? String.fromCodePoint(
+                  ...[...codigoPais].map(
+                    letra => 127397 + letra.charCodeAt(0)
+                  )
+                )
+              : "🌍";
 
-      const nombrePais = new Intl.DisplayNames(
-          ["es"],
-          { type: "region" }
-        ).of(codigoPais);
+            const nombrePais = new Intl.DisplayNames(
+                ["es"],
+                { type: "region" }
+              ).of(codigoPais);
 
-      return `
-        <div style="
-          display:grid;
-          grid-template-columns:repeat(6,minmax(0,1fr));
-          column-gap:0;
-          gap:2px;
-          align-items:center;
-          padding:7px 0;
-          border-bottom:1px solid var(--divider-soft);
-          font-size:13px;
-          text-align:left;
-        ">
-      
-          <span style="
-            grid-column:1 / 5;
-            min-width:0;
-            white-space:nowrap;
-            overflow:hidden;
-            text-overflow:ellipsis;
-            text-align:left;
-          ">
-            ${indice + 1}. ${bandera} ${nombrePais}
-          </span>
-      
-          <strong style="
-            grid-column:5;
-            text-align:center;
-          ">
-            ${dato.media.toFixed(2)}
-          </strong>
-      
-          <span style="
-            grid-column:6;
-            text-align:center;
-            font-size:11px;
-            color:var(--text-muted);
-          ">
-            ${dato.cantidad}
-          </span>
-      
-        </div>
-      `;
-      }).join("");
-      }
+            return `
+              <tr>
+                <td><strong class="${clase}">${indice + 1}. ${bandera} ${nombrePais}</strong></td>
+                <td><strong class="${clase}">${dato.media.toFixed(2)}</strong></td>
+                <td>${dato.cantidad}</td>
+              </tr>
+            `;
+          }).join("")}
+        </tbody>
+      </table>
+    `;
+  }
 
-  dibujar(mejoresTres, mejores);
-  dibujar(peoresTres, peores);
+  dibujar(mejoresTres, mejores, "profilePaisesMejoresTitulo", "perfil-estadistica-mejor");
+  dibujar(peoresTres, peores, "profilePaisesPeoresTitulo", "perfil-estadistica-peor");
 }
 
 
@@ -12477,7 +12434,7 @@ function tarjetaMediaMensualPerfil(resultados) {
   const claseMes = clasesExtremosPerfil(columnas.map(mes => Math.round(mes.media)));
 
   return `
-    <section class="perfil-media-mensual" aria-labelledby="perfilMediaMensualTitulo">
+    <section class="perfil-tarjeta-estadisticas" aria-labelledby="perfilMediaMensualTitulo">
       <div id="perfilMediaMensualTitulo" class="titulo-estadistica">📊 Media por mes</div>
       <div class="perfil-media-scroll">
         <div class="perfil-media-barras">
@@ -12575,8 +12532,8 @@ function resumenContinentesPerfil(filas, continentes) {
         return `
           <tr>
             <th scope="row">${etiqueta.charAt(0).toUpperCase() + etiqueta.slice(1)}</th>
-            <td>${celda(extremos(datos, -1), "perfil-continentes-mejor")}</td>
-            <td>${datos.length > 1 ? celda(extremos(datos, 1), "perfil-continentes-peor") : "—"}</td>
+            <td>${celda(extremos(datos, -1), "perfil-estadistica-mejor")}</td>
+            <td>${datos.length > 1 ? celda(extremos(datos, 1), "perfil-estadistica-peor") : "—"}</td>
           </tr>
         `;
       }).join("")}
@@ -12584,14 +12541,12 @@ function resumenContinentesPerfil(filas, continentes) {
   `).join("");
 
   return `
-    <h3 class="perfil-continentes-subtitulo" id="perfilContinentesHistoricoTitulo">Histórico</h3>
-    <div class="perfil-continentes-nota" id="perfilContinentesFecha">Desde 1-10-26</div>
-    <div class="perfil-continentes-historico" role="group" aria-labelledby="perfilContinentesHistoricoTitulo" aria-describedby="perfilContinentesFecha" style="grid-template-columns:repeat(${historico.size},minmax(0,1fr));">
+    <h3 class="perfil-estadistica-subtitulo" id="perfilContinentesHistoricoTitulo">Histórico desde el 1-10-2026</h3>
+    <div class="perfil-continentes-historico" role="group" aria-labelledby="perfilContinentesHistoricoTitulo" style="grid-template-columns:repeat(${historico.size},minmax(0,1fr));">
       ${grafica}
     </div>
     ${grupos ? `
-      <h3 class="perfil-continentes-subtitulo" id="perfilContinentesTablaTitulo">Mejor y peor continente</h3>
-      <table class="perfil-continentes-tabla" aria-labelledby="perfilContinentesTablaTitulo">
+      <table class="perfil-tabla-estadisticas" aria-label="Mejor y peor continente por mes">
         <thead><tr><th scope="col" aria-label="Mes"></th><th scope="col">Mejor</th><th scope="col">Peor</th></tr></thead>
         ${grupos}
       </table>
@@ -13678,52 +13633,24 @@ ${tarjetaMediaMensualPerfil(resultados)}
 </div>
 <!-- FIN PARTIDAS PERFECTAS -->
 
-<section class="perfil-media-mensual" aria-labelledby="perfilContinentesTitulo">
+<section class="perfil-tarjeta-estadisticas" aria-labelledby="perfilContinentesTitulo">
   <div id="perfilContinentesTitulo" class="titulo-estadistica">🌍 Continentes</div>
-  <div id="profileContinentesResumen" class="perfil-continentes-nota">Cargando continentes…</div>
+  <div id="profileContinentesResumen" class="perfil-estadistica-nota">Cargando continentes…</div>
 </section>
 
 
 
 <!-- TARJETA DE DIFICULTAD DE PAÍSES DEL JUGADOR -->
-<div style="
-  grid-column:1 / -1;
-  background:var(--surface-subtle);
-  border:1px solid var(--divider-strong);
-  border-radius:10px;
-  padding:10px;
-">
+<section class="perfil-tarjeta-estadisticas" aria-labelledby="profilePaisesTitulo">
+  <div id="profilePaisesTitulo" class="titulo-estadistica">🌍 Mis países</div>
+  <div class="perfil-estadistica-nota">Histórico desde el 1-10-2026</div>
 
-  <div class="titulo-estadistica" style="margin-bottom:10px;">
-    🌍 Mis países
-  </div>
+  <h3 id="profilePaisesMejoresTitulo" class="perfil-estadistica-subtitulo">Países con mejor puntuación</h3>
+  <div id="profilePaisesMejores" class="perfil-estadistica-nota">Pendiente de cargar</div>
 
-  <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">
-    Histórico desde el 1-10-2026
-  </div>
-
-  <div style="font-size:14px;font-weight:700;margin-bottom:6px;">
-    🟢 Países con mejor puntuación
-  </div>
-
-  <div id="profilePaisesMejores" style="font-size:13px;">
-    Pendiente de cargar
-  </div>
-
-  <div style="
-    border-top:1px solid var(--divider-soft);
-    margin:12px 0;
-  "></div>
-
-  <div style="font-size:14px;font-weight:700;margin-bottom:6px;">
-    🔴 Países con peor puntuación
-  </div>
-
-  <div id="profilePaisesPeores" style="font-size:13px;">
-    Pendiente de cargar
-  </div>
-
-</div>
+  <h3 id="profilePaisesPeoresTitulo" class="perfil-estadistica-subtitulo">Países con peor puntuación</h3>
+  <div id="profilePaisesPeores" class="perfil-estadistica-nota">Pendiente de cargar</div>
+</section>
 
     </div>
   </div>
