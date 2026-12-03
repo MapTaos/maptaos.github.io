@@ -2496,14 +2496,15 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     
       <strong>Clasificación general:</strong>
       muestra los tres países con mejores y peores puntuaciones medias
-      de todos los jugadores desde el 1 de octubre de 2026.
+      del grupo desde el 1 de octubre de 2026. Puedes ver hasta diez
+      por columna con el botón <strong>Más</strong>.
       Para aparecer, un país debe tener al menos 10 puntuaciones
       registradas en 3 fechas diferentes.
       <br>
       <strong>Media:</strong> promedio de las puntuaciones de todos
       los jugadores en ese país.
       <br>
-      <strong>Apar.:</strong> número de veces que apareció el país
+      <strong>👁️ Apariciones:</strong> número de veces que apareció el país
       en MapTap, independientemente de cuántos jugadores participaron.
       <br><br>
     
@@ -3284,10 +3285,10 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 <div class="card hidden" id="seccionDificultadPaises">
 
   <h2 class="home-section-title">
-    🌍 Países
+    🌍 Países del grupo
   </h2>
 
-  <div class="small">
+  <div class="perfil-estadistica-nota">
     Histórico desde el 1-10-2026
   </div>
 
@@ -9126,17 +9127,17 @@ const aparicionesPorPais = new Map();
       cantidad: dato.cantidad
     }));
 
-  const mejoresTres = [...clasificacion]
+  const mejoresPaises = [...clasificacion]
     .sort((a, b) => b.media - a.media || a.pais.localeCompare(b.pais))
-    .slice(0, 3);
+    .slice(0, 10);
 
-  const peoresTres = [...clasificacion]
+  const peoresPaises = [...clasificacion]
     .sort((a, b) => a.media - b.media || a.pais.localeCompare(b.pais))
-    .slice(0, 3);
+    .slice(0, 10);
 
-  dibujarComparativaPaises(contenedor, mejoresTres, peoresTres, dato => {
+  dibujarComparativaPaises(contenedor, mejoresPaises, peoresPaises, dato => {
     const apariciones = aparicionesPorPais.get(dato.pais) || 0;
-    return `<span class="perfil-jugadas" title="${apariciones} apariciones">${apariciones} apar.</span>`;
+    return `<span class="perfil-jugadas" title="${apariciones} apariciones"><span role="img" aria-label="Apariciones">👁️</span> ${apariciones}</span>`;
   });
 
   const contenedorApariciones =
@@ -9215,7 +9216,7 @@ const aparicionesPorPais = new Map();
         padding:5px 0;
       ">
         <span></span>
-        <span>Apar.</span>
+        <span role="img" aria-label="Apariciones" title="Apariciones">👁️</span>
       </div>
 
       ${visibles.map((dato, indice) => `
