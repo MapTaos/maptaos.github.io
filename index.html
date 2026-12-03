@@ -1110,6 +1110,23 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       vertical-align: top;
     }
 
+    .perfil-tabla-paises th:last-child,
+    .perfil-tabla-paises td:last-child {
+      text-align: center;
+    }
+
+    .ranking-lista-toggle {
+      margin-top: 4px;
+      width: 100%;
+      padding: 3px 6px;
+      font-size: 12px;
+      border: 1px solid var(--field-border);
+      border-radius: 8px;
+      background: var(--button-idle);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
     .perfil-tabla-estadisticas tbody th {
       white-space: nowrap;
     }
@@ -8761,17 +8778,7 @@ contenedor.innerHTML =
     <button
       type="button"
       onclick="toggleContinente('${claveContinente}', this)"
-      style="
-        margin-top:4px;
-        width:100%;
-        padding:3px 6px;
-        font-size:12px;
-        border:1px solid var(--field-border);
-        border-radius:8px;
-        background:var(--button-idle);
-        font-weight:600;
-        cursor:pointer;
-      "
+      class="ranking-lista-toggle"
     >
       Más
     </button>
@@ -10857,15 +10864,13 @@ async function cargarMedallasContinentesPerfil(jugadorId) {
       cantidad: dato.cantidad
     }));
 
-  const mejoresTres = [...clasificacion]
-    .sort((a, b) => b.media - a.media || a.pais.localeCompare(b.pais))
-    .slice(0, 3);
+  const mejoresPaises = [...clasificacion]
+    .sort((a, b) => b.media - a.media || a.pais.localeCompare(b.pais));
 
-  const peoresTres = [...clasificacion]
-    .sort((a, b) => a.media - b.media || a.pais.localeCompare(b.pais))
-    .slice(0, 3);
+  const peoresPaises = [...clasificacion]
+    .sort((a, b) => a.media - b.media || a.pais.localeCompare(b.pais));
 
- 
+  const nombresPaises = new Intl.DisplayNames(["es"], { type: "region" });
 
   function dibujar(lista, contenedor, titulo, clase) {
     if (!lista.length) {
@@ -10873,55 +10878,69 @@ async function cargarMedallasContinentesPerfil(jugadorId) {
       return;
     }
 
+    const filasVisibles = 3;
+    const idFilasExtra = contenedor.id + "Extra";
+    const filas = lista.map((dato, indice) => {
+      // Los países pueden estar guardados como códigos o banderas.
+      const valor = String(dato.pais).trim();
+
+      const codigoPais = [...valor]
+        .map(caracter => {
+          const codigo = caracter.codePointAt(0);
+          return codigo >= 127462 && codigo <= 127487
+            ? String.fromCharCode(codigo - 127397)
+            : caracter;
+        })
+        .join("")
+        .toUpperCase();
+
+      const bandera = /^[A-Z]{2}$/.test(codigoPais)
+        ? String.fromCodePoint(
+            ...[...codigoPais].map(
+              letra => 127397 + letra.charCodeAt(0)
+            )
+          )
+        : "🌍";
+
+      const nombrePais = /^(?:[A-Z]{2}|\d{3})$/.test(codigoPais)
+        ? nombresPaises.of(codigoPais)
+        : "País sin identificar";
+
+      return `
+        <tr>
+          <td><strong class="${clase}">${indice + 1}. ${bandera} ${nombrePais}</strong></td>
+          <td><strong class="${clase}">${dato.media.toFixed(2).replace(".", ",")}</strong></td>
+          <td>${dato.cantidad}</td>
+        </tr>
+      `;
+    });
+    const tieneMasFilas = filas.length > filasVisibles;
+
     contenedor.innerHTML = `
-      <table class="perfil-tabla-estadisticas" aria-labelledby="${titulo}">
+      <table class="perfil-tabla-estadisticas perfil-tabla-paises" aria-labelledby="${titulo}">
         <thead>
           <tr><th scope="col" aria-label="País"></th><th scope="col">Media</th><th scope="col">Jugadas</th></tr>
         </thead>
-        <tbody>
-          ${lista.map((dato, indice) => {
-
-            // Los países pueden estar guardados como códigos o banderas.
-            const valor = String(dato.pais).trim();
-
-            const codigoPais = [...valor]
-              .map(caracter => {
-                const codigo = caracter.codePointAt(0);
-                return codigo >= 127462 && codigo <= 127487
-                  ? String.fromCharCode(codigo - 127397)
-                  : caracter;
-              })
-              .join("")
-              .toUpperCase();
-
-            const bandera = /^[A-Z]{2}$/.test(codigoPais)
-              ? String.fromCodePoint(
-                  ...[...codigoPais].map(
-                    letra => 127397 + letra.charCodeAt(0)
-                  )
-                )
-              : "🌍";
-
-            const nombrePais = new Intl.DisplayNames(
-                ["es"],
-                { type: "region" }
-              ).of(codigoPais);
-
-            return `
-              <tr>
-                <td><strong class="${clase}">${indice + 1}. ${bandera} ${nombrePais}</strong></td>
-                <td><strong class="${clase}">${dato.media.toFixed(2)}</strong></td>
-                <td>${dato.cantidad}</td>
-              </tr>
-            `;
-          }).join("")}
-        </tbody>
+        <tbody>${filas.slice(0, filasVisibles).join("")}</tbody>
+        ${tieneMasFilas ? `<tbody id="${idFilasExtra}" hidden>${filas.slice(filasVisibles).join("")}</tbody>` : ""}
       </table>
+      ${tieneMasFilas ? `<button type="button" class="ranking-lista-toggle" aria-controls="${idFilasExtra}" aria-expanded="false">Más</button>` : ""}
     `;
+
+    if (tieneMasFilas) {
+      const boton = contenedor.querySelector(".ranking-lista-toggle");
+      const filasExtra = contenedor.querySelector("#" + idFilasExtra);
+      boton.addEventListener("click", () => {
+        const mostrar = filasExtra.hidden;
+        filasExtra.hidden = !mostrar;
+        boton.setAttribute("aria-expanded", String(mostrar));
+        boton.textContent = mostrar ? "Menos" : "Más";
+      });
+    }
   }
 
-  dibujar(mejoresTres, mejores, "profilePaisesMejoresTitulo", "perfil-estadistica-mejor");
-  dibujar(peoresTres, peores, "profilePaisesPeoresTitulo", "perfil-estadistica-peor");
+  dibujar(mejoresPaises, mejores, "profilePaisesMejoresTitulo", "perfil-estadistica-mejor");
+  dibujar(peoresPaises, peores, "profilePaisesPeoresTitulo", "perfil-estadistica-peor");
 }
 
 
@@ -12541,7 +12560,7 @@ function resumenContinentesPerfil(filas, continentes) {
   `).join("");
 
   return `
-    <h3 class="perfil-estadistica-subtitulo" id="perfilContinentesHistoricoTitulo">Histórico desde el 1-10-2026</h3>
+    <div class="perfil-estadistica-nota" id="perfilContinentesHistoricoTitulo">Histórico desde el 1-10-2026</div>
     <div class="perfil-continentes-historico" role="group" aria-labelledby="perfilContinentesHistoricoTitulo" style="grid-template-columns:repeat(${historico.size},minmax(0,1fr));">
       ${grafica}
     </div>
