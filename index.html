@@ -2313,9 +2313,11 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     <p>
       🌍 <strong>Continentes</strong> — los rankings por continente se calculan
       cada mes y se actualizan a medida que se guardan los resultados.
-      El porcentaje de cada jugador se obtiene dividiendo los puntos conseguidos
-      en ese continente entre el número total de veces que el continente ha
-      aparecido durante el mes. Así, no obtiene ventaja quien juega menos partidas.
+      Para calcular el porcentaje, se dividen los puntos obtenidos en cada continente
+      entre el número de veces que ese continente ha aparecido durante el mes
+      desde la fecha de alta del jugador, incluido el día del alta.
+      Las apariciones anteriores al alta quedan fuera del cálculo. Las rondas
+      que el jugador se pierde después del alta cuentan como cero puntos.
       <br>
       Puedes consultar los meses anteriores con <strong>Anterior</strong> y
       <strong>Siguiente</strong>, y volver al mes en curso pulsando
@@ -8596,7 +8598,7 @@ async function cargarRankingContinentes() {
     await supabaseClient
       .from("ranking_continentes")
       .select(
-        "continente, posicion, jugador_id, nombre, alias, rondas_jugadas, apariciones, porcentaje, inicio_mes"
+        "continente, posicion, jugador_id, nombre, alias, rondas_jugadas, apariciones_totales, porcentaje, inicio_mes"
       )
       .eq(
         "inicio_mes",
@@ -8771,7 +8773,7 @@ contenedor.innerHTML =
     font-weight:400;
     color:var(--text-secondary);
   ">
-    ${jugadores.length > 0 ? jugadores[0].apariciones : 0} apariciones
+    ${jugadores.length > 0 ? jugadores[0].apariciones_totales : 0} apariciones
   </span>
 </div>
 
@@ -10677,7 +10679,7 @@ async function cargarMedallasContinentesPerfil(jugadorId) {
     const { data: pagina, error: errorPagina } =
       await supabaseClient
         .from("ranking_continentes")
-        .select("inicio_mes, continente, posicion, porcentaje, rondas_jugadas, apariciones")
+        .select("inicio_mes, continente, posicion, porcentaje, rondas_jugadas, apariciones, puntos")
         .eq("jugador_id", jugadorId)
         .gte("inicio_mes", "2026-10-01")
         .order("inicio_mes", { ascending: true })
@@ -12526,10 +12528,12 @@ function resumenContinentesPerfil(filas, continentes) {
   for (const fila of filas) {
     const { continente, inicio_mes: mes } = fila;
     const porcentaje = Number(fila.porcentaje);
+    const puntos = Number(fila.puntos);
     const jugadas = Number(fila.rondas_jugadas);
     const apariciones = Number(fila.apariciones);
     if (!continentes.includes(continente) || fila.porcentaje == null ||
-        !Number.isFinite(porcentaje) || !Number.isInteger(jugadas) || jugadas < 0 ||
+        !Number.isFinite(porcentaje) || fila.puntos == null || !Number.isFinite(puntos) ||
+        !Number.isInteger(jugadas) || jugadas < 0 ||
         !Number.isInteger(apariciones) || apariciones <= 0 ||
         !/^\d{4}-\d{2}-01$/.test(mes) || mes < "2026-10-01") continue;
 
@@ -12537,7 +12541,7 @@ function resumenContinentesPerfil(filas, continentes) {
       historico.set(continente, { puntos: 0, apariciones: 0, jugadas: 0 });
     }
     const total = historico.get(continente);
-    total.puntos += porcentaje * apariciones;
+    total.puntos += puntos;
     total.apariciones += apariciones;
     total.jugadas += jugadas;
 
