@@ -10689,7 +10689,10 @@ async function cargarMedallasContinentesPerfil(jugadorId) {
   }
 
   const continentes = ["África", "América", "Asia", "Europa", "Oceanía"];
-  if (resumen) resumen.innerHTML = resumenContinentesPerfil(data, continentes);
+  if (resumen) {
+    resumen.innerHTML = resumenContinentesPerfil(data, continentes);
+    activarFilasExtraPerfil(resumen);
+  }
   const filasMedallas = data.filter(fila => [1, 2, 3].includes(Number(fila.posicion)));
   const inicioMesActual = fechaMadridISO().slice(0, 7) + "-01";
 
@@ -10810,7 +10813,24 @@ async function cargarMedallasContinentesPerfil(jugadorId) {
 }
 
 
-  function cargarPaisesPerfil(resultados, rondasPorFecha) {
+function botonFilasExtraPerfil(idTabla) {
+  return `<button type="button" class="ranking-lista-toggle" aria-controls="${idTabla}" aria-expanded="false">Más</button>`;
+}
+
+function activarFilasExtraPerfil(contenedor) {
+  const boton = contenedor.querySelector(".ranking-lista-toggle");
+  if (!boton) return;
+
+  const filasExtra = contenedor.querySelectorAll("[data-fila-extra]");
+  boton.addEventListener("click", () => {
+    const mostrar = boton.getAttribute("aria-expanded") === "false";
+    filasExtra.forEach(fila => { fila.hidden = !mostrar; });
+    boton.setAttribute("aria-expanded", String(mostrar));
+    boton.textContent = mostrar ? "Menos" : "Más";
+  });
+}
+
+function cargarPaisesPerfil(resultados, rondasPorFecha) {
 
   const mejores = document.getElementById("profilePaisesMejores");
   const peores = document.getElementById("profilePaisesPeores");
@@ -10865,10 +10885,12 @@ async function cargarMedallasContinentesPerfil(jugadorId) {
     }));
 
   const mejoresPaises = [...clasificacion]
-    .sort((a, b) => b.media - a.media || a.pais.localeCompare(b.pais));
+    .sort((a, b) => b.media - a.media || a.pais.localeCompare(b.pais))
+    .slice(0, 10);
 
   const peoresPaises = [...clasificacion]
-    .sort((a, b) => a.media - b.media || a.pais.localeCompare(b.pais));
+    .sort((a, b) => a.media - b.media || a.pais.localeCompare(b.pais))
+    .slice(0, 10);
 
   const nombresPaises = new Intl.DisplayNames(["es"], { type: "region" });
 
@@ -10879,7 +10901,7 @@ async function cargarMedallasContinentesPerfil(jugadorId) {
     }
 
     const filasVisibles = 3;
-    const idFilasExtra = contenedor.id + "Extra";
+    const idTabla = contenedor.id + "Tabla";
     const filas = lista.map((dato, indice) => {
       // Los países pueden estar guardados como códigos o banderas.
       const valor = String(dato.pais).trim();
@@ -10917,26 +10939,17 @@ async function cargarMedallasContinentesPerfil(jugadorId) {
     const tieneMasFilas = filas.length > filasVisibles;
 
     contenedor.innerHTML = `
-      <table class="perfil-tabla-estadisticas perfil-tabla-paises" aria-labelledby="${titulo}">
+      <table id="${idTabla}" class="perfil-tabla-estadisticas perfil-tabla-paises" aria-labelledby="${titulo}">
         <thead>
           <tr><th scope="col" aria-label="País"></th><th scope="col">Media</th><th scope="col">Jugadas</th></tr>
         </thead>
         <tbody>${filas.slice(0, filasVisibles).join("")}</tbody>
-        ${tieneMasFilas ? `<tbody id="${idFilasExtra}" hidden>${filas.slice(filasVisibles).join("")}</tbody>` : ""}
+        ${tieneMasFilas ? `<tbody data-fila-extra hidden>${filas.slice(filasVisibles).join("")}</tbody>` : ""}
       </table>
-      ${tieneMasFilas ? `<button type="button" class="ranking-lista-toggle" aria-controls="${idFilasExtra}" aria-expanded="false">Más</button>` : ""}
+      ${tieneMasFilas ? botonFilasExtraPerfil(idTabla) : ""}
     `;
 
-    if (tieneMasFilas) {
-      const boton = contenedor.querySelector(".ranking-lista-toggle");
-      const filasExtra = contenedor.querySelector("#" + idFilasExtra);
-      boton.addEventListener("click", () => {
-        const mostrar = filasExtra.hidden;
-        filasExtra.hidden = !mostrar;
-        boton.setAttribute("aria-expanded", String(mostrar));
-        boton.textContent = mostrar ? "Menos" : "Más";
-      });
-    }
+    activarFilasExtraPerfil(contenedor);
   }
 
   dibujar(mejoresPaises, mejores, "profilePaisesMejoresTitulo", "perfil-estadistica-mejor");
@@ -12517,8 +12530,10 @@ function resumenContinentesPerfil(filas, continentes) {
     clase: claseContinente(Number(porcentaje.toFixed(1)))
   })).join("");
 
+  const fechasOrdenadas = [...meses.keys()].sort().reverse();
+  const mesesVisibles = new Set(fechasOrdenadas.slice(0, 3));
   const anios = new Map();
-  for (const mes of [...meses.keys()].sort().reverse()) {
+  for (const mes of fechasOrdenadas) {
     const anio = mes.slice(0, 4);
     if (!anios.has(anio)) anios.set(anio, []);
     anios.get(anio).push(mes);
@@ -12543,13 +12558,13 @@ function resumenContinentesPerfil(filas, continentes) {
   `).join("");
 
   const grupos = [...anios].map(([anio, fechas]) => `
-    <tbody aria-label="${anio}">
+    <tbody aria-label="${anio}"${mesesVisibles.has(fechas[0]) ? "" : " data-fila-extra hidden"}>
       <tr><th class="perfil-continentes-anio" colspan="3">${anio}</th></tr>
       ${fechas.map(mes => {
         const datos = meses.get(mes);
         const etiqueta = formatoMes.format(new Date(mes + "T00:00:00Z"));
         return `
-          <tr>
+          <tr${mesesVisibles.has(mes) ? "" : " data-fila-extra hidden"}>
             <th scope="row">${etiqueta.charAt(0).toUpperCase() + etiqueta.slice(1)}</th>
             <td>${celda(extremos(datos, -1), "perfil-estadistica-mejor")}</td>
             <td>${datos.length > 1 ? celda(extremos(datos, 1), "perfil-estadistica-peor") : "—"}</td>
@@ -12565,10 +12580,11 @@ function resumenContinentesPerfil(filas, continentes) {
       ${grafica}
     </div>
     ${grupos ? `
-      <table class="perfil-tabla-estadisticas" aria-label="Mejor y peor continente por mes">
+      <table id="perfilContinentesTabla" class="perfil-tabla-estadisticas" aria-label="Mejor y peor continente por mes">
         <thead><tr><th scope="col" aria-label="Mes"></th><th scope="col">Mejor</th><th scope="col">Peor</th></tr></thead>
         ${grupos}
       </table>
+      ${meses.size > mesesVisibles.size ? botonFilasExtraPerfil("perfilContinentesTabla") : ""}
     ` : ""}
   `;
 }
