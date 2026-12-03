@@ -983,7 +983,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
       
     .perfil-media-mensual {
-      --barra-mensual: #147685;
+      --barra-mensual: #898989;
       --perfil-mejor: #166534;
       --perfil-peor: #b91c1c;
       grid-column: 1 / -1;
@@ -995,7 +995,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     }
 
     :root[data-tema="oscuro"] .perfil-media-mensual {
-      --barra-mensual: #5dd8e8;
+      --barra-mensual: #858585;
       --perfil-mejor: #86efac;
       --perfil-peor: #fda4af;
     }
@@ -1086,12 +1086,14 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     .perfil-continentes-nota {
       color: var(--text-muted);
       font-size: 12px;
+      text-align: left;
     }
 
     .perfil-continentes-subtitulo {
       margin: 6px 0 2px;
       color: var(--text-strong);
       font-size: 13px;
+      text-align: left;
     }
 
     .perfil-continentes-tabla {
@@ -12583,14 +12585,14 @@ function resumenContinentesPerfil(filas, continentes) {
 
   return `
     <h3 class="perfil-continentes-subtitulo" id="perfilContinentesHistoricoTitulo">Histórico</h3>
-    <div class="perfil-continentes-nota" id="perfilContinentesFecha">Desde el 1-10-2026</div>
+    <div class="perfil-continentes-nota" id="perfilContinentesFecha">Desde 1-10-26</div>
     <div class="perfil-continentes-historico" role="group" aria-labelledby="perfilContinentesHistoricoTitulo" aria-describedby="perfilContinentesFecha" style="grid-template-columns:repeat(${historico.size},minmax(0,1fr));">
       ${grafica}
     </div>
     ${grupos ? `
-      <h3 class="perfil-continentes-subtitulo" id="perfilContinentesTablaTitulo">Mejor y Peor continente</h3>
+      <h3 class="perfil-continentes-subtitulo" id="perfilContinentesTablaTitulo">Mejor y peor continente</h3>
       <table class="perfil-continentes-tabla" aria-labelledby="perfilContinentesTablaTitulo">
-        <thead><tr><th scope="col">Mes</th><th scope="col">Mejor</th><th scope="col">Peor</th></tr></thead>
+        <thead><tr><th scope="col" aria-label="Mes"></th><th scope="col">Mejor</th><th scope="col">Peor</th></tr></thead>
         ${grupos}
       </table>
     ` : ""}
