@@ -809,8 +809,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       text-align: center;
     }
 
-      #paisesMejores,
-      #paisesPeores,
+      #paisesComparativa,
       #paisesApariciones {
         padding: 8px;
         text-align: left;
@@ -982,10 +981,14 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
 
       
-    .perfil-tarjeta-estadisticas {
-      --barra-mensual: #898989;
+    .perfil-tarjeta-estadisticas,
+    #paisesComparativa {
       --perfil-mejor: #166534;
       --perfil-peor: #b91c1c;
+    }
+
+    .perfil-tarjeta-estadisticas {
+      --barra-mensual: #898989;
       grid-column: 1 / -1;
       min-width: 0;
       background: var(--surface-subtle);
@@ -994,10 +997,14 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       padding: 10px;
     }
 
-    :root[data-tema="oscuro"] .perfil-tarjeta-estadisticas {
-      --barra-mensual: #858585;
+    :root[data-tema="oscuro"] .perfil-tarjeta-estadisticas,
+    :root[data-tema="oscuro"] #paisesComparativa {
       --perfil-mejor: #86efac;
       --perfil-peor: #fda4af;
+    }
+
+    :root[data-tema="oscuro"] .perfil-tarjeta-estadisticas {
+      --barra-mensual: #858585;
     }
 
     .perfil-media-scroll {
@@ -2484,7 +2491,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
 
     <p>
-      🌍 <strong>Dificultad de países</strong>
+      🌍 <strong>Países</strong>
       <br><br>
     
       <strong>Clasificación general:</strong>
@@ -2834,7 +2841,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     </button>
 
     <button type="button" id="btnDificultadPaises">
-      🌍 Dificultad de países
+      🌍 Países
     </button>
   </div> 
 </div>
@@ -3277,22 +3284,14 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 <div class="card hidden" id="seccionDificultadPaises">
 
   <h2 class="home-section-title">
-    🌍 Dificultad de países
+    🌍 Países
   </h2>
 
   <div class="small">
     Histórico desde el 1-10-2026
   </div>
 
-  <h3>🟢 Países con mejor puntuación</h3>
-
-  <div id="paisesMejores" class="placeholder">
-    Cargando países...
-  </div>
-
-  <h3>🔴 Países con peor puntuación</h3>
-
-  <div id="paisesPeores" class="placeholder">
+  <div id="paisesComparativa" class="placeholder">
     Cargando países...
   </div>
 
@@ -8991,8 +8990,8 @@ function toggleContinente(continente, boton) {
 
 async function cargarDificultadPaises() {
 
-  const mejores = document.getElementById("paisesMejores");
-  const peores = document.getElementById("paisesPeores");
+  const contenedor = document.getElementById("paisesComparativa");
+  if (!contenedor) return;
 
   
   // Recuperar todos los resultados por páginas
@@ -9056,8 +9055,7 @@ async function cargarDificultadPaises() {
 
   if (errorResultados || errorRondas) {
     console.error(errorResultados || errorRondas);
-    mejores.textContent = "Error al cargar los países.";
-    peores.textContent = "Error al cargar los países.";
+    contenedor.textContent = "Error al cargar los países.";
     return;
   }
 
@@ -9136,89 +9134,10 @@ const aparicionesPorPais = new Map();
     .sort((a, b) => a.media - b.media || a.pais.localeCompare(b.pais))
     .slice(0, 3);
 
-  function dibujar(lista, contenedor) {
-
-    if (!lista.length) {
-      contenedor.textContent =
-        "Todavía no hay países con suficientes resultados.";
-      return;
-    }
-
-    contenedor.innerHTML = `
-      <div style="
-        display:grid;
-        grid-template-columns:55px 65px;
-        gap:8px;
-        justify-content:end;
-        padding:4px 0 8px;
-        font-size:11px;
-        font-weight:600;
-        color:var(--text-muted);
-        text-align:right;
-      ">
-        <span>Media</span>
-        <span>Apar.</span>
-      </div>
-` + lista.map((dato, indice) => {
-
-      const bandera = /^[A-Z]{2}$/.test(dato.pais)
-        ? String.fromCodePoint(
-            ...[...dato.pais].map(
-              letra => 127397 + letra.charCodeAt(0)
-            )
-          )
-        : "🌍";
-
-      const codigoPais = [...String(dato.pais).trim()]
-        .map(caracter => {
-          const codigo = caracter.codePointAt(0);
-          return codigo >= 127462 && codigo <= 127487
-            ? String.fromCharCode(codigo - 127397)
-            : caracter;
-        })
-        .join("")
-        .toUpperCase();
-
-     const nombrePais = new Intl.DisplayNames(
-        ["es"],
-        { type: "region" }
-      ).of(codigoPais);
-
-            
-      return `
-        <div style="
-          display:flex;
-          align-items:center;
-          justify-content:space-between;
-          gap:8px;
-          padding:8px 0;
-          border-bottom:1px solid var(--divider-soft);
-        ">
-          <span style="flex:1;min-width:0;">
-            ${indice + 1}. ${dato.pais} ${nombrePais}
-          </span>
-      
-          <span style="
-            display:grid;
-            grid-template-columns:55px 65px;
-            gap:8px;
-            align-items:center;
-            flex-shrink:0;
-            text-align:right;
-            white-space:nowrap;
-          ">
-            <strong>${dato.media.toFixed(2)}</strong>
-            <span style="font-size:12px;color:var(--text-muted);">
-              ${aparicionesPorPais.get(dato.pais) || 0}
-            </span>
-          </span>
-        </div>
-      `;
-    }).join("");
-  }
-
-  dibujar(mejoresTres, mejores);
-  dibujar(peoresTres, peores);
+  dibujarComparativaPaises(contenedor, mejoresTres, peoresTres, dato => {
+    const apariciones = aparicionesPorPais.get(dato.pais) || 0;
+    return `<span class="perfil-jugadas" title="${apariciones} apariciones">${apariciones} apar.</span>`;
+  });
 
   const contenedorApariciones =
     document.getElementById("paisesApariciones");
@@ -10918,11 +10837,6 @@ function cargarPaisesPerfil(resultados, rondasPorFecha) {
       cantidad: dato.cantidad
     }));
 
-  if (!clasificacion.length) {
-    contenedor.textContent = "Todavía no hay países con suficientes resultados.";
-    return;
-  }
-
   const mejoresPaises = [...clasificacion]
     .sort((a, b) => b.media - a.media || a.pais.localeCompare(b.pais))
     .slice(0, 10);
@@ -10930,6 +10844,15 @@ function cargarPaisesPerfil(resultados, rondasPorFecha) {
   const peoresPaises = [...clasificacion]
     .sort((a, b) => a.media - b.media || a.pais.localeCompare(b.pais))
     .slice(0, 10);
+
+  dibujarComparativaPaises(contenedor, mejoresPaises, peoresPaises, dato => mostrarJugadasPerfil(dato.cantidad));
+}
+
+function dibujarComparativaPaises(contenedor, mejoresPaises, peoresPaises, mostrarCantidad) {
+  if (!mejoresPaises.length) {
+    contenedor.textContent = "Todavía no hay países con suficientes resultados.";
+    return;
+  }
 
   const nombresPaises = new Intl.DisplayNames(["es"], { type: "region" });
 
@@ -10964,14 +10887,14 @@ function cargarPaisesPerfil(resultados, rondasPorFecha) {
         <strong class="perfil-pais-nombre ${clase}">${bandera} ${nombrePais}</strong>
         <span class="perfil-pais-cifras">
           <strong class="${clase}">${porcentajeTextoPerfil(dato.media)}</strong>
-          ${mostrarJugadasPerfil(dato.cantidad)}
+          ${mostrarCantidad(dato)}
         </span>
       </span>
     `;
   }
 
   const filasVisibles = 3;
-  const idTabla = "profilePaisesTabla";
+  const idTabla = contenedor.id + "Tabla";
   const filas = mejoresPaises.map((mejor, indice) => `
     <tr>
       <td>${celdaPais(mejor, "perfil-estadistica-mejor")}</td>
@@ -13896,9 +13819,6 @@ profileView.classList.remove("hidden");
   
   desplazamientoMesEvolucion = 0;
   
-  document.getElementById("btnEvolucionAnterior").disabled = false;
-  document.getElementById("btnEvolucionSiguiente").disabled = true;
-  
   actualizarNavegacionEvolucion();
 
   
@@ -13906,7 +13826,6 @@ profileView.classList.remove("hidden");
   cargarMedallasDiariasPerfil(jugadorId);
   cargarMedallasGeneralesPerfil(jugadorId);
   cargarMedallasContinentesPerfil(jugadorId);
-  mostrarEvolucion(resultados, "todo");
   mostrarTop10(top10, rondasPorFecha);
   cargarPaisesPerfil(resultados, rondasPorFecha);
   mostrarHistorialPartidas(jugadorId, resultados, rondasPorFecha);
@@ -14850,16 +14769,6 @@ function mostrarEvolucion(resultados, periodo) {
 // El periodo solo determina cuántos días se muestran.
 
 
-const navegacionEvolucion = document.getElementById(
-  "navegacionMesEvolucion"
-);
-
-if (navegacionEvolucion) {
-  navegacionEvolucion.classList.toggle("hidden", periodo !== "mes");
-  navegacionEvolucion.style.display = periodo === "mes" ? "flex" : "none";
-}
-
-  
 const rango = obtenerPeriodoDistribucion(
   periodo,
   periodo === "mes" ? desplazamientoMesEvolucion : 0
@@ -15169,6 +15078,14 @@ function actualizarNavegacionEvolucion() {
 
 document.getElementById("chartPeriodSelector")
   .addEventListener("click", event => {
+    const boton = event.target.closest("button[data-periodo]");
+    if (!boton) return;
+
+    document.querySelectorAll("#chartPeriodSelector button")
+      .forEach(opcion => opcion.classList.toggle("active", opcion === boton));
+
+    actualizarNavegacionEvolucion();
+  });
 
 document.getElementById("btnEvolucionAnterior")
   .addEventListener("click", () => {
@@ -15198,27 +15115,6 @@ document.getElementById("btnEvolucionSiguiente")
       actualizarNavegacionEvolucion();
     }
   });
-
-
-    
-   
-
-    const boton = event.target.closest("button");
-    if (!boton) return;
-
-    document
-      .querySelectorAll("#chartPeriodSelector button")
-      .forEach(b => b.classList.remove("active"));
-
-    boton.classList.add("active");
-
-    const periodo = boton.dataset.periodo;
-
-    if (periodo && window.resultadosPerfilActual) {
-      mostrarEvolucion(window.resultadosPerfilActual, periodo);
-    }
-  });
-
 
 document.getElementById("btnEvolucionGrupoAnterior")
   .addEventListener("click", () => {
