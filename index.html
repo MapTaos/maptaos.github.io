@@ -1005,7 +1005,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
     .perfil-media-barras {
       display: flex;
-      gap: 6px;
+      gap: 2px;
       width: max-content;
       min-width: 100%;
       justify-content: center;
@@ -1014,7 +1014,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     .perfil-media-barras .perfil-media-mes {
       display: grid;
       grid-template-rows: 132px auto;
-      flex: 0 0 52px;
+      flex: 0 0 44px;
       gap: 4px;
       padding: 0;
       border: 0;
@@ -12363,7 +12363,7 @@ function tarjetaMediaMensualPerfil(resultados, mesActual) {
   const formatoCorto = new Intl.DateTimeFormat("es-ES", {
     month: "short", timeZone: "UTC"
   });
-  const formatoMedia = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 });
+  const formatoMedia = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0 });
   const columnas = [...meses.keys()].sort().map(clave => {
     const { suma, partidas } = meses.get(clave);
     const fecha = new Date(clave + "-01T00:00:00Z");
@@ -12378,9 +12378,6 @@ function tarjetaMediaMensualPerfil(resultados, mesActual) {
   });
 
   const maxima = columnas.reduce((mejor, mes) => Math.max(mejor, mes.media), -Infinity);
-  const mejores = columnas.filter(mes => mes.media === maxima);
-  const resumen = mejores.length === 1 ? "Mejor mes" : "Mejores meses";
-  const nombresMejores = mejores.map(mes => mes.nombre + (mes.provisional ? "*" : ""));
 
   return `
     <section class="perfil-media-mensual" aria-labelledby="perfilMediaMensualTitulo">
@@ -12405,12 +12402,20 @@ function tarjetaMediaMensualPerfil(resultados, mesActual) {
           }).join("")}
         </div>
       </div>
-      <p class="perfil-media-nota"><strong>${resumen}</strong> · ${nombresMejores.join(", ")} · ${formatoMedia.format(maxima)} puntos</p>
-      ${meses.has(mesActual) ? '<p class="perfil-media-nota">* Mes en curso · media provisional</p>' : ""}
-      <p class="perfil-media-detalle" aria-live="polite"></p>
+      ${meses.has(mesActual) ? '<p class="perfil-media-nota">*: Provisional</p>' : ""}
+      <p id="perfilMediaMensualDetalle" class="perfil-media-detalle" aria-live="polite"></p>
     </section>
   `;
 }
+
+document.addEventListener("click", evento => {
+  const detalle = document.getElementById("perfilMediaMensualDetalle");
+  if (!detalle) return;
+
+  const mes = evento.target.closest(".perfil-media-mes");
+  const texto = mes?.dataset.detalle ?? "";
+  if (detalle.textContent !== texto) detalle.textContent = texto;
+}, { capture: true });
 
 async function abrirPerfilJugador(jugadorId, nombre) {
 
@@ -13696,16 +13701,9 @@ history.pushState(
 appView.classList.add("hidden");
 profileView.classList.remove("hidden");
   
-  const graficaMensual = profileContent.querySelector(".perfil-media-mensual");
-  if (graficaMensual) {
-    const scrollMensual = graficaMensual.querySelector(".perfil-media-scroll");
+  const scrollMensual = profileContent.querySelector(".perfil-media-scroll");
+  if (scrollMensual) {
     scrollMensual.scrollLeft = scrollMensual.scrollWidth;
-
-    const detalleMensual = graficaMensual.querySelector(".perfil-media-detalle");
-    scrollMensual.addEventListener("click", evento => {
-      const mes = evento.target.closest(".perfil-media-mes");
-      if (mes) detalleMensual.textContent = mes.dataset.detalle;
-    });
   }
 
   // Activar "Todo" al entrar en el perfil
