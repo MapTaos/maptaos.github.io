@@ -985,6 +985,8 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     .perfil-media-mensual {
       --barra-mensual: #147685;
       --barra-mejor-mes: #a5620c;
+      --continente-mejor: #166534;
+      --continente-peor: #b91c1c;
       grid-column: 1 / -1;
       min-width: 0;
       background: var(--surface-subtle);
@@ -996,6 +998,8 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     :root[data-tema="oscuro"] .perfil-media-mensual {
       --barra-mensual: #5dd8e8;
       --barra-mejor-mes: #ffd078;
+      --continente-mejor: #86efac;
+      --continente-peor: #fda4af;
     }
 
     .perfil-media-scroll {
@@ -1011,26 +1015,17 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       justify-content: center;
     }
 
-    .perfil-media-barras .perfil-media-mes {
+    .perfil-media-mes {
       display: grid;
-      grid-template-rows: 132px auto;
+      grid-template-rows: 132px auto auto;
+      align-content: start;
       flex: 0 0 auto;
       width: 34px;
-      gap: 4px;
-      padding: 0;
-      border: 0;
-      border-radius: 4px;
-      background: transparent;
+      gap: 3px;
       color: var(--text-strong);
-      font: inherit;
       font-size: 12px;
       line-height: 1.25;
       text-align: center;
-    }
-
-    .perfil-media-mes:focus-visible {
-      outline: 2px solid var(--theme-focus);
-      outline-offset: 1px;
     }
 
     .perfil-media-columna {
@@ -1063,14 +1058,81 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       color: var(--text-muted);
     }
 
-    .perfil-media-detalle {
-      margin: 4px 0 0;
+    .perfil-jugadas {
+      color: var(--text-muted);
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .perfil-continentes-historico {
+      display: grid;
+      gap: 2px;
+      margin-bottom: 10px;
+    }
+
+    .perfil-continentes-historico .perfil-media-mes {
+      width: auto;
+    }
+
+    .perfil-continentes-historico .perfil-media-valor,
+    .perfil-continentes-historico .perfil-media-etiqueta {
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .perfil-continentes-nota {
       color: var(--text-muted);
       font-size: 12px;
     }
 
-    .perfil-media-detalle:empty {
-      display: none;
+    .perfil-continentes-tabla {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      line-height: 1.3;
+    }
+
+    .perfil-continentes-tabla th,
+    .perfil-continentes-tabla td {
+      padding: 4px 3px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .perfil-continentes-tabla tbody th {
+      white-space: nowrap;
+    }
+
+    .perfil-continentes-tabla tbody tr > * {
+      border-top: 1px solid var(--divider);
+    }
+
+    .perfil-continentes-tabla tbody + tbody .perfil-continentes-anio {
+      border-top: 2px solid var(--divider-strong);
+    }
+
+    .perfil-continentes-dato {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      column-gap: 4px;
+    }
+
+    .perfil-continentes-dato + .perfil-continentes-dato {
+      margin-top: 3px;
+    }
+
+    .perfil-continentes-mejor {
+      color: var(--continente-mejor);
+    }
+
+    .perfil-continentes-peor {
+      color: var(--continente-peor);
+    }
+
+    .perfil-continentes-porcentaje {
+      white-space: nowrap;
     }
 </style>
 </head>
@@ -10567,6 +10629,7 @@ async function cargarMedallasContinentesPerfil(jugadorId) {
 
   const contenedor = document.getElementById("profileMedallasContinentes");
   if (!contenedor) return;
+  const resumen = document.getElementById("profileContinentesResumen");
 
   
   const data = [];
@@ -10578,10 +10641,9 @@ async function cargarMedallasContinentesPerfil(jugadorId) {
     const { data: pagina, error: errorPagina } =
       await supabaseClient
         .from("ranking_continentes")
-        .select("inicio_mes, continente, posicion")
+        .select("inicio_mes, continente, posicion, porcentaje, rondas_jugadas, apariciones")
         .eq("jugador_id", jugadorId)
         .gte("inicio_mes", "2026-10-01")
-        .in("posicion", [1, 2, 3])
         .order("inicio_mes", { ascending: true })
         .order("continente", { ascending: true })
         .order("posicion", { ascending: true })
@@ -10605,10 +10667,13 @@ async function cargarMedallasContinentesPerfil(jugadorId) {
   if (error) {
     console.error("Error medallas continentales del perfil:", error);
     contenedor.textContent = "No disponible";
+    if (resumen) resumen.textContent = "No se pudieron cargar los datos por continentes.";
     return;
   }
 
   const continentes = ["África", "América", "Asia", "Europa", "Oceanía"];
+  if (resumen) resumen.innerHTML = resumenContinentesPerfil(data, continentes);
+  const filasMedallas = data.filter(fila => [1, 2, 3].includes(Number(fila.posicion)));
   const inicioMesActual = fechaMadridISO().slice(0, 7) + "-01";
 
   const totales = [0, 0, 0];
@@ -10665,7 +10730,7 @@ async function cargarMedallasContinentesPerfil(jugadorId) {
     const medallas = [0, 0, 0];
     const provisionales = [0, 0, 0];
 
-    (data || [])
+    filasMedallas
       .filter(fila => fila.continente === continente)
       .forEach(fila => {
         const indice = Number(fila.posicion) - 1;
@@ -12342,6 +12407,23 @@ function mostrarEvolucionGrupo(resultados, periodo = "todo") {
 
   
   
+function mostrarJugadasPerfil(cantidad) {
+  return `<span class="perfil-jugadas" title="${cantidad} jugadas"><span role="img" aria-label="Jugadas">🎮</span> ${cantidad}</span>`;
+}
+
+function barraEstadisticaPerfil({ etiqueta, anio, valor, altura, jugadas, mejor }) {
+  return `
+    <div class="perfil-media-mes${mejor ? " perfil-media-mejor" : ""}">
+      <span class="perfil-media-columna">
+        <strong class="perfil-media-valor">${valor}</strong>
+        <span class="perfil-media-barra" style="--altura-mensual:${altura}px" aria-hidden="true"></span>
+      </span>
+      ${mostrarJugadasPerfil(jugadas)}
+      <span class="perfil-media-etiqueta">${etiqueta}${anio ? `<small>${anio}</small>` : ""}</span>
+    </div>
+  `;
+}
+
 function tarjetaMediaMensualPerfil(resultados) {
   const meses = new Map();
 
@@ -12357,20 +12439,15 @@ function tarjetaMediaMensualPerfil(resultados) {
 
   if (!meses.size) return "";
 
-  const formatoMes = new Intl.DateTimeFormat("es-ES", {
-    month: "long", year: "numeric", timeZone: "UTC"
-  });
   const formatoCorto = new Intl.DateTimeFormat("es-ES", {
     month: "short", timeZone: "UTC"
   });
   const formatoMedia = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0 });
   const columnas = [...meses.keys()].sort().map(clave => {
     const { suma, partidas } = meses.get(clave);
-    const fecha = new Date(clave + "-01T00:00:00Z");
     return {
-      clave,
-      nombre: formatoMes.format(fecha),
-      etiqueta: formatoCorto.format(fecha).replace(/\.$/, ""),
+      anio: clave.slice(0, 4),
+      etiqueta: formatoCorto.format(new Date(clave + "-01T00:00:00Z")).replace(/\.$/, ""),
       media: suma / partidas,
       partidas
     };
@@ -12383,37 +12460,119 @@ function tarjetaMediaMensualPerfil(resultados) {
       <div id="perfilMediaMensualTitulo" class="titulo-estadistica">📊 Media por mes</div>
       <div class="perfil-media-scroll">
         <div class="perfil-media-barras">
-          ${columnas.map(mes => {
-            const media = formatoMedia.format(mes.media);
-            const detalle = `${mes.partidas} ${mes.partidas === 1 ? "partida" : "partidas"}`;
-            return `
-              <button type="button" class="perfil-media-mes${mes.media === maxima ? " perfil-media-mejor" : ""}"
-                data-detalle="${detalle}" aria-label="${mes.nombre} · ${media} puntos">
-                <span class="perfil-media-columna" aria-hidden="true">
-                  <strong class="perfil-media-valor">${media}</strong>
-                  <span class="perfil-media-barra" style="--altura-mensual:${mes.media * 0.105}px"></span>
-                </span>
-                <span class="perfil-media-etiqueta" aria-hidden="true">
-                  ${mes.etiqueta}<small>${mes.clave.slice(0, 4)}</small>
-                </span>
-              </button>
-            `;
-          }).join("")}
+          ${columnas.map(mes => barraEstadisticaPerfil({
+            etiqueta: mes.etiqueta,
+            anio: mes.anio,
+            valor: formatoMedia.format(mes.media),
+            altura: mes.media * 0.105,
+            jugadas: mes.partidas,
+            mejor: mes.media === maxima
+          })).join("")}
         </div>
       </div>
-      <p id="perfilMediaMensualDetalle" class="perfil-media-detalle" aria-live="polite"></p>
     </section>
   `;
 }
 
-document.addEventListener("click", evento => {
-  const detalle = document.getElementById("perfilMediaMensualDetalle");
-  if (!detalle) return;
+function resumenContinentesPerfil(filas, continentes) {
+  const meses = new Map();
+  const historico = new Map();
+  const formatoMes = new Intl.DateTimeFormat("es-ES", {
+    month: "short", timeZone: "UTC"
+  });
+  const porcentajeTexto = porcentaje => porcentaje.toFixed(1).replace(".", ",") + " %";
 
-  const mes = evento.target.closest(".perfil-media-mes");
-  const texto = mes?.dataset.detalle ?? "";
-  if (detalle.textContent !== texto) detalle.textContent = texto;
-}, { capture: true });
+  for (const fila of filas) {
+    const { continente, inicio_mes: mes } = fila;
+    const porcentaje = Number(fila.porcentaje);
+    const jugadas = Number(fila.rondas_jugadas);
+    const apariciones = Number(fila.apariciones);
+    if (!continentes.includes(continente) || fila.porcentaje == null ||
+        !Number.isFinite(porcentaje) || !Number.isInteger(jugadas) || jugadas < 0 ||
+        !Number.isInteger(apariciones) || apariciones <= 0 ||
+        !/^\d{4}-\d{2}-01$/.test(mes) || mes < "2026-10-01") continue;
+
+    if (!historico.has(continente)) {
+      historico.set(continente, { puntos: 0, apariciones: 0, jugadas: 0 });
+    }
+    const total = historico.get(continente);
+    total.puntos += porcentaje * apariciones;
+    total.apariciones += apariciones;
+    total.jugadas += jugadas;
+
+    if (jugadas === 0) continue;
+    if (!meses.has(mes)) meses.set(mes, []);
+    meses.get(mes).push({ continente, porcentaje, jugadas, porcentajeVisible: Number(porcentaje.toFixed(1)) });
+  }
+
+  if (!historico.size) return "Todavía no hay datos por continentes.";
+
+  const grafica = continentes.filter(continente => historico.has(continente)).map(continente => {
+    const { puntos, apariciones, jugadas } = historico.get(continente);
+    const porcentaje = puntos / apariciones;
+    return barraEstadisticaPerfil({
+      etiqueta: continente,
+      valor: porcentajeTexto(porcentaje),
+      altura: porcentaje * 1.05,
+      jugadas
+    });
+  }).join("");
+
+  const anios = new Map();
+  for (const mes of [...meses.keys()].sort().reverse()) {
+    const anio = mes.slice(0, 4);
+    if (!anios.has(anio)) anios.set(anio, []);
+    anios.get(anio).push(mes);
+  }
+
+  const extremos = (datos, direccion) => {
+    const orden = [...datos].sort((a, b) =>
+      direccion * (a.porcentajeVisible - b.porcentajeVisible) ||
+      b.jugadas - a.jugadas ||
+      a.continente.localeCompare(b.continente, "es")
+    );
+    return orden.filter(dato =>
+      dato.porcentajeVisible === orden[0].porcentajeVisible && dato.jugadas === orden[0].jugadas
+    );
+  };
+
+  const celda = (datos, clase) => datos.map(dato => `
+    <span class="perfil-continentes-dato">
+      <strong class="${clase}">${dato.continente} <span class="perfil-continentes-porcentaje">${porcentajeTexto(dato.porcentaje)}</span></strong>
+      ${mostrarJugadasPerfil(dato.jugadas)}
+    </span>
+  `).join("");
+
+  const grupos = [...anios].map(([anio, fechas]) => `
+    <tbody aria-label="${anio}">
+      <tr><th class="perfil-continentes-anio" colspan="3">${anio}</th></tr>
+      ${fechas.map(mes => {
+        const datos = meses.get(mes);
+        const etiqueta = formatoMes.format(new Date(mes + "T00:00:00Z"));
+        return `
+          <tr>
+            <th scope="row">${etiqueta.charAt(0).toUpperCase() + etiqueta.slice(1)}</th>
+            <td>${celda(extremos(datos, -1), "perfil-continentes-mejor")}</td>
+            <td>${datos.length > 1 ? celda(extremos(datos, 1), "perfil-continentes-peor") : "—"}</td>
+          </tr>
+        `;
+      }).join("")}
+    </tbody>
+  `).join("");
+
+  return `
+    <div class="perfil-continentes-nota" id="perfilContinentesHistoricoTitulo">Histórico desde el 1-10-2026</div>
+    <div class="perfil-continentes-historico" role="group" aria-labelledby="perfilContinentesHistoricoTitulo" style="grid-template-columns:repeat(${historico.size},minmax(0,1fr));">
+      ${grafica}
+    </div>
+    ${grupos ? `
+      <table class="perfil-continentes-tabla" aria-label="Mejor y peor continente por mes">
+        <thead><tr><th scope="col">Mes</th><th scope="col">Mejor</th><th scope="col">Peor</th></tr></thead>
+        ${grupos}
+      </table>
+    ` : ""}
+  `;
+}
 
 async function abrirPerfilJugador(jugadorId, nombre) {
 
@@ -13493,6 +13652,12 @@ ${tarjetaMediaMensualPerfil(resultados)}
 
 </div>
 <!-- FIN PARTIDAS PERFECTAS -->
+
+<section class="perfil-media-mensual" aria-labelledby="perfilContinentesTitulo">
+  <div id="perfilContinentesTitulo" class="titulo-estadistica">🌍 Continentes por mes</div>
+  <div id="profileContinentesResumen" class="perfil-continentes-nota">Cargando continentes…</div>
+</section>
+
 
 
 <!-- TARJETA DE DIFICULTAD DE PAÍSES DEL JUGADOR -->
