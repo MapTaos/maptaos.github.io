@@ -984,9 +984,8 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       
     .perfil-media-mensual {
       --barra-mensual: #147685;
-      --barra-mejor-mes: #a5620c;
-      --continente-mejor: #166534;
-      --continente-peor: #b91c1c;
+      --perfil-mejor: #166534;
+      --perfil-peor: #b91c1c;
       grid-column: 1 / -1;
       min-width: 0;
       background: var(--surface-subtle);
@@ -997,9 +996,8 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
     :root[data-tema="oscuro"] .perfil-media-mensual {
       --barra-mensual: #5dd8e8;
-      --barra-mejor-mes: #ffd078;
-      --continente-mejor: #86efac;
-      --continente-peor: #fda4af;
+      --perfil-mejor: #86efac;
+      --perfil-peor: #fda4af;
     }
 
     .perfil-media-scroll {
@@ -1042,15 +1040,19 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       height: var(--altura-mensual);
       min-height: 2px;
       border-radius: 4px 4px 0 0;
-      background: var(--barra-mensual);
+      background: var(--color-barra-perfil, var(--barra-mensual));
     }
 
-    .perfil-media-mejor .perfil-media-barra {
-      background: var(--barra-mejor-mes);
+    .perfil-media-mejor {
+      --color-barra-perfil: var(--perfil-mejor);
     }
 
-    .perfil-media-mejor .perfil-media-valor {
-      color: var(--barra-mejor-mes);
+    .perfil-media-peor {
+      --color-barra-perfil: var(--perfil-peor);
+    }
+
+    .perfil-media-valor {
+      color: var(--color-barra-perfil, var(--text-strong));
     }
 
     .perfil-media-etiqueta small {
@@ -1068,7 +1070,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     .perfil-continentes-historico {
       display: grid;
       gap: 2px;
-      margin-bottom: 10px;
+      margin-bottom: 20px;
     }
 
     .perfil-continentes-historico .perfil-media-mes {
@@ -1084,6 +1086,12 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     .perfil-continentes-nota {
       color: var(--text-muted);
       font-size: 12px;
+    }
+
+    .perfil-continentes-subtitulo {
+      margin: 6px 0 2px;
+      color: var(--text-strong);
+      font-size: 13px;
     }
 
     .perfil-continentes-tabla {
@@ -1124,11 +1132,11 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     }
 
     .perfil-continentes-mejor {
-      color: var(--continente-mejor);
+      color: var(--perfil-mejor);
     }
 
     .perfil-continentes-peor {
-      color: var(--continente-peor);
+      color: var(--perfil-peor);
     }
 
     .perfil-continentes-porcentaje {
@@ -12411,9 +12419,20 @@ function mostrarJugadasPerfil(cantidad) {
   return `<span class="perfil-jugadas" title="${cantidad} jugadas"><span role="img" aria-label="Jugadas">🎮</span> ${cantidad}</span>`;
 }
 
-function barraEstadisticaPerfil({ etiqueta, anio, valor, altura, jugadas, mejor }) {
+function clasesExtremosPerfil(valores) {
+  const maximo = Math.max(...valores);
+  const minimo = Math.min(...valores);
+  return valor => {
+    if (minimo === maximo) return "";
+    if (valor === maximo) return " perfil-media-mejor";
+    if (valor === minimo) return " perfil-media-peor";
+    return "";
+  };
+}
+
+function barraEstadisticaPerfil({ etiqueta, anio, valor, altura, jugadas, clase }) {
   return `
-    <div class="perfil-media-mes${mejor ? " perfil-media-mejor" : ""}">
+    <div class="perfil-media-mes${clase}">
       <span class="perfil-media-columna">
         <strong class="perfil-media-valor">${valor}</strong>
         <span class="perfil-media-barra" style="--altura-mensual:${altura}px" aria-hidden="true"></span>
@@ -12453,7 +12472,7 @@ function tarjetaMediaMensualPerfil(resultados) {
     };
   });
 
-  const maxima = columnas.reduce((mejor, mes) => Math.max(mejor, mes.media), -Infinity);
+  const claseMes = clasesExtremosPerfil(columnas.map(mes => Math.round(mes.media)));
 
   return `
     <section class="perfil-media-mensual" aria-labelledby="perfilMediaMensualTitulo">
@@ -12466,7 +12485,7 @@ function tarjetaMediaMensualPerfil(resultados) {
             valor: formatoMedia.format(mes.media),
             altura: mes.media * 0.105,
             jugadas: mes.partidas,
-            mejor: mes.media === maxima
+            clase: claseMes(Math.round(mes.media))
           })).join("")}
         </div>
       </div>
@@ -12507,16 +12526,18 @@ function resumenContinentesPerfil(filas, continentes) {
 
   if (!historico.size) return "Todavía no hay datos por continentes.";
 
-  const grafica = continentes.filter(continente => historico.has(continente)).map(continente => {
+  const columnas = continentes.filter(continente => historico.has(continente)).map(continente => {
     const { puntos, apariciones, jugadas } = historico.get(continente);
-    const porcentaje = puntos / apariciones;
-    return barraEstadisticaPerfil({
-      etiqueta: continente,
-      valor: porcentajeTexto(porcentaje),
-      altura: porcentaje * 1.05,
-      jugadas
-    });
-  }).join("");
+    return { continente, porcentaje: puntos / apariciones, jugadas };
+  });
+  const claseContinente = clasesExtremosPerfil(columnas.map(dato => Number(dato.porcentaje.toFixed(1))));
+  const grafica = columnas.map(({ continente, porcentaje, jugadas }) => barraEstadisticaPerfil({
+    etiqueta: continente,
+    valor: porcentajeTexto(porcentaje),
+    altura: porcentaje * 1.05,
+    jugadas,
+    clase: claseContinente(Number(porcentaje.toFixed(1)))
+  })).join("");
 
   const anios = new Map();
   for (const mes of [...meses.keys()].sort().reverse()) {
@@ -12561,12 +12582,14 @@ function resumenContinentesPerfil(filas, continentes) {
   `).join("");
 
   return `
-    <div class="perfil-continentes-nota" id="perfilContinentesHistoricoTitulo">Histórico desde el 1-10-2026</div>
-    <div class="perfil-continentes-historico" role="group" aria-labelledby="perfilContinentesHistoricoTitulo" style="grid-template-columns:repeat(${historico.size},minmax(0,1fr));">
+    <h3 class="perfil-continentes-subtitulo" id="perfilContinentesHistoricoTitulo">Histórico</h3>
+    <div class="perfil-continentes-nota" id="perfilContinentesFecha">Desde el 1-10-2026</div>
+    <div class="perfil-continentes-historico" role="group" aria-labelledby="perfilContinentesHistoricoTitulo" aria-describedby="perfilContinentesFecha" style="grid-template-columns:repeat(${historico.size},minmax(0,1fr));">
       ${grafica}
     </div>
     ${grupos ? `
-      <table class="perfil-continentes-tabla" aria-label="Mejor y peor continente por mes">
+      <h3 class="perfil-continentes-subtitulo" id="perfilContinentesTablaTitulo">Mejor y Peor continente</h3>
+      <table class="perfil-continentes-tabla" aria-labelledby="perfilContinentesTablaTitulo">
         <thead><tr><th scope="col">Mes</th><th scope="col">Mejor</th><th scope="col">Peor</th></tr></thead>
         ${grupos}
       </table>
@@ -13654,7 +13677,7 @@ ${tarjetaMediaMensualPerfil(resultados)}
 <!-- FIN PARTIDAS PERFECTAS -->
 
 <section class="perfil-media-mensual" aria-labelledby="perfilContinentesTitulo">
-  <div id="perfilContinentesTitulo" class="titulo-estadistica">🌍 Continentes por mes</div>
+  <div id="perfilContinentesTitulo" class="titulo-estadistica">🌍 Continentes</div>
   <div id="profileContinentesResumen" class="perfil-continentes-nota">Cargando continentes…</div>
 </section>
 
@@ -17157,19 +17180,5 @@ comprobarSesion();
 
 </script>
 
-<script>
-  let mapTaosEstuvoEnSegundoPlano = false;
-
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") {
-      mapTaosEstuvoEnSegundoPlano = true;
-    } else if (document.visibilityState === "visible" &&
-               mapTaosEstuvoEnSegundoPlano) {
-      mapTaosEstuvoEnSegundoPlano = false;
-      window.location.reload();
-    }
-  });
-</script>
-  
 </body>
 </html> 
