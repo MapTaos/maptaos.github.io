@@ -982,6 +982,96 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
 
       
+    .perfil-media-mensual {
+      --barra-mensual: #147685;
+      --barra-mejor-mes: #a5620c;
+      grid-column: 1 / -1;
+      min-width: 0;
+      background: var(--surface-subtle);
+      border: 1px solid var(--divider-strong);
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    :root[data-tema="oscuro"] .perfil-media-mensual {
+      --barra-mensual: #5dd8e8;
+      --barra-mejor-mes: #ffd078;
+    }
+
+    .perfil-media-scroll {
+      overflow-x: auto;
+      padding: 6px 3px 4px;
+    }
+
+    .perfil-media-barras {
+      display: flex;
+      gap: 6px;
+      width: max-content;
+      min-width: 100%;
+      justify-content: center;
+    }
+
+    .perfil-media-barras .perfil-media-mes {
+      display: grid;
+      grid-template-rows: 132px auto;
+      flex: 0 0 52px;
+      gap: 4px;
+      padding: 0;
+      border: 0;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--text-strong);
+      font: inherit;
+      font-size: 12px;
+      line-height: 1.25;
+      text-align: center;
+    }
+
+    .perfil-media-mes:focus-visible {
+      outline: 2px solid var(--theme-focus);
+      outline-offset: 1px;
+    }
+
+    .perfil-media-columna {
+      display: flex;
+      flex-direction: column;
+      justify-content: end;
+      align-items: center;
+      gap: 3px;
+      border-bottom: 1px solid var(--divider-strong);
+    }
+
+    .perfil-media-barra {
+      width: 24px;
+      height: var(--altura-mensual);
+      min-height: 2px;
+      border-radius: 4px 4px 0 0;
+      background: var(--barra-mensual);
+    }
+
+    .perfil-media-mejor .perfil-media-barra {
+      background: var(--barra-mejor-mes);
+    }
+
+    .perfil-media-mejor .perfil-media-valor {
+      color: var(--barra-mejor-mes);
+    }
+
+    .perfil-media-etiqueta small {
+      display: block;
+      color: var(--text-muted);
+    }
+
+    .perfil-media-nota,
+    .perfil-media-detalle {
+      margin: 4px 0 0;
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    .perfil-media-detalle:empty {
+      display: none;
+    }
 </style>
 </head>
 
@@ -12252,6 +12342,76 @@ function mostrarEvolucionGrupo(resultados, periodo = "todo") {
 
   
   
+function tarjetaMediaMensualPerfil(resultados, mesActual) {
+  const meses = new Map();
+
+  for (const { fecha, final_score } of resultados) {
+    if (!fecha || final_score == null || !Number.isFinite(Number(final_score))) continue;
+
+    const clave = fecha.slice(0, 7);
+    if (!meses.has(clave)) meses.set(clave, { suma: 0, partidas: 0 });
+    const mes = meses.get(clave);
+    mes.suma += Number(final_score);
+    mes.partidas++;
+  }
+
+  if (!meses.size) return "";
+
+  const formatoMes = new Intl.DateTimeFormat("es-ES", {
+    month: "long", year: "numeric", timeZone: "UTC"
+  });
+  const formatoCorto = new Intl.DateTimeFormat("es-ES", {
+    month: "short", timeZone: "UTC"
+  });
+  const formatoMedia = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 });
+  const columnas = [...meses.keys()].sort().map(clave => {
+    const { suma, partidas } = meses.get(clave);
+    const fecha = new Date(clave + "-01T00:00:00Z");
+    return {
+      clave,
+      nombre: formatoMes.format(fecha),
+      etiqueta: formatoCorto.format(fecha).replace(/\.$/, ""),
+      media: suma / partidas,
+      partidas,
+      provisional: clave === mesActual
+    };
+  });
+
+  const maxima = columnas.reduce((mejor, mes) => Math.max(mejor, mes.media), -Infinity);
+  const mejores = columnas.filter(mes => mes.media === maxima);
+  const resumen = mejores.length === 1 ? "Mejor mes" : "Mejores meses";
+  const nombresMejores = mejores.map(mes => mes.nombre + (mes.provisional ? "*" : ""));
+
+  return `
+    <section class="perfil-media-mensual" aria-labelledby="perfilMediaMensualTitulo">
+      <div id="perfilMediaMensualTitulo" class="titulo-estadistica">📊 Media por mes</div>
+      <div class="perfil-media-scroll">
+        <div class="perfil-media-barras">
+          ${columnas.map(mes => {
+            const media = formatoMedia.format(mes.media);
+            const detalle = `${mes.nombre} · ${media} puntos · ${mes.partidas} ${mes.partidas === 1 ? "partida" : "partidas"}${mes.provisional ? " · Provisional" : ""}`;
+            return `
+              <button type="button" class="perfil-media-mes${mes.media === maxima ? " perfil-media-mejor" : ""}"
+                data-detalle="${detalle}" aria-label="${detalle}">
+                <span class="perfil-media-columna" aria-hidden="true">
+                  <strong class="perfil-media-valor">${media}</strong>
+                  <span class="perfil-media-barra" style="--altura-mensual:${mes.media * 0.105}px"></span>
+                </span>
+                <span class="perfil-media-etiqueta" aria-hidden="true">
+                  ${mes.etiqueta}${mes.provisional ? "*" : ""}<small>${mes.clave.slice(0, 4)}</small>
+                </span>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      </div>
+      <p class="perfil-media-nota"><strong>${resumen}</strong> · ${nombresMejores.join(", ")} · ${formatoMedia.format(maxima)} puntos</p>
+      ${meses.has(mesActual) ? '<p class="perfil-media-nota">* Mes en curso · media provisional</p>' : ""}
+      <p class="perfil-media-detalle" aria-live="polite"></p>
+    </section>
+  `;
+}
+
 async function abrirPerfilJugador(jugadorId, nombre) {
 
   const appView =
@@ -13102,6 +13262,8 @@ profileContent.innerHTML = `
 <!-- FIN TRES TARJETAS -->
 
   
+${tarjetaMediaMensualPerfil(resultados, hoy.slice(0, 7))}
+
 <!-- TARJETA ÚNICA DE MEDALLAS -->
 <div style="
   grid-column:1 / -1;
@@ -13534,6 +13696,18 @@ history.pushState(
 appView.classList.add("hidden");
 profileView.classList.remove("hidden");
   
+  const graficaMensual = profileContent.querySelector(".perfil-media-mensual");
+  if (graficaMensual) {
+    const scrollMensual = graficaMensual.querySelector(".perfil-media-scroll");
+    scrollMensual.scrollLeft = scrollMensual.scrollWidth;
+
+    const detalleMensual = graficaMensual.querySelector(".perfil-media-detalle");
+    scrollMensual.addEventListener("click", evento => {
+      const mes = evento.target.closest(".perfil-media-mes");
+      if (mes) detalleMensual.textContent = mes.dataset.detalle;
+    });
+  }
+
   // Activar "Todo" al entrar en el perfil
   document.querySelectorAll(
     "#chartPeriodSelector button"
