@@ -1089,6 +1089,10 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       text-align: left;
     }
 
+    #profilePaisesComparativa {
+      margin-top: 1.4em;
+    }
+
     .perfil-tabla-estadisticas {
       width: 100%;
       border-collapse: collapse;
@@ -10822,6 +10826,10 @@ function activarFilasExtraPerfil(contenedor) {
   });
 }
 
+function porcentajeTextoPerfil(porcentaje) {
+  return porcentaje.toFixed(1).replace(".", ",") + " %";
+}
+
 function datoComparativoPerfil(nombre, valor, jugadas, clase) {
   return `
     <span class="perfil-estadistica-dato">
@@ -10924,7 +10932,7 @@ function cargarPaisesPerfil(resultados, rondasPorFecha) {
       ? nombresPaises.of(codigoPais)
       : "País sin identificar";
 
-    return datoComparativoPerfil(`${bandera} ${nombrePais}`, dato.media.toFixed(2).replace(".", ","), dato.cantidad, clase);
+    return datoComparativoPerfil(`${bandera} ${nombrePais}`, porcentajeTextoPerfil(dato.media), dato.cantidad, clase);
   }
 
   const filasVisibles = 3;
@@ -12483,7 +12491,6 @@ function resumenContinentesPerfil(filas, continentes) {
   const formatoMes = new Intl.DateTimeFormat("es-ES", {
     month: "short", timeZone: "UTC"
   });
-  const porcentajeTexto = porcentaje => porcentaje.toFixed(1).replace(".", ",") + " %";
 
   for (const fila of filas) {
     const { continente, inicio_mes: mes } = fila;
@@ -12517,7 +12524,7 @@ function resumenContinentesPerfil(filas, continentes) {
   const claseContinente = clasesExtremosPerfil(columnas.map(dato => Number(dato.porcentaje.toFixed(1))));
   const grafica = columnas.map(({ continente, porcentaje, jugadas }) => barraEstadisticaPerfil({
     etiqueta: continente,
-    valor: porcentajeTexto(porcentaje),
+    valor: porcentajeTextoPerfil(porcentaje),
     altura: porcentaje * 1.05,
     jugadas,
     clase: claseContinente(Number(porcentaje.toFixed(1)))
@@ -12544,7 +12551,7 @@ function resumenContinentesPerfil(filas, continentes) {
   };
 
   const celda = (datos, clase) => datos.map(dato =>
-    datoComparativoPerfil(dato.continente, porcentajeTexto(dato.porcentaje), dato.jugadas, clase)
+    datoComparativoPerfil(dato.continente, porcentajeTextoPerfil(dato.porcentaje), dato.jugadas, clase)
   ).join("");
 
   const grupos = [...anios].map(([anio, fechas]) => `
@@ -13659,7 +13666,7 @@ ${tarjetaMediaMensualPerfil(resultados)}
 <!-- FIN PARTIDAS PERFECTAS -->
 
 <section class="perfil-tarjeta-estadisticas" aria-labelledby="perfilContinentesTitulo">
-  <div id="perfilContinentesTitulo" class="titulo-estadistica">🌍 Continentes</div>
+  <div id="perfilContinentesTitulo" class="titulo-estadistica">🌍 Mis continentes</div>
   <div id="profileContinentesResumen" class="perfil-estadistica-nota">Cargando continentes…</div>
 </section>
 
