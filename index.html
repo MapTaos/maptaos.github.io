@@ -1111,8 +1111,16 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       table-layout: fixed;
     }
 
+    .perfil-pais-dato {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      column-gap: 5px;
+    }
+
     .perfil-pais-nombre {
-      display: block;
+      flex: 0 0 auto;
+      max-width: 100%;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -1120,6 +1128,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
     .perfil-pais-cifras {
       display: flex;
+      flex: 0 0 auto;
       align-items: baseline;
       gap: 5px;
       white-space: nowrap;
@@ -10947,10 +10956,12 @@ function cargarPaisesPerfil(resultados, rondasPorFecha) {
       : "País sin identificar";
 
     return `
-      <strong class="perfil-pais-nombre ${clase}">${bandera} ${nombrePais}</strong>
-      <span class="perfil-pais-cifras">
-        <strong class="${clase}">${porcentajeTextoPerfil(dato.media)}</strong>
-        ${mostrarJugadasPerfil(dato.cantidad)}
+      <span class="perfil-pais-dato">
+        <strong class="perfil-pais-nombre ${clase}">${bandera} ${nombrePais}</strong>
+        <span class="perfil-pais-cifras">
+          <strong class="${clase}">${porcentajeTextoPerfil(dato.media)}</strong>
+          ${mostrarJugadasPerfil(dato.cantidad)}
+        </span>
       </span>
     `;
   }
