@@ -1089,13 +1089,6 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       text-align: left;
     }
 
-    .perfil-estadistica-subtitulo {
-      margin: 6px 0 2px;
-      color: var(--text-strong);
-      font-size: 13px;
-      text-align: left;
-    }
-
     .perfil-tabla-estadisticas {
       width: 100%;
       border-collapse: collapse;
@@ -1110,9 +1103,8 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       vertical-align: top;
     }
 
-    .perfil-tabla-paises th:last-child,
-    .perfil-tabla-paises td:last-child {
-      text-align: center;
+    .perfil-tabla-paises {
+      table-layout: fixed;
     }
 
     .ranking-lista-toggle {
@@ -1139,14 +1131,14 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       border-top: 2px solid var(--divider-strong);
     }
 
-    .perfil-continentes-dato {
+    .perfil-estadistica-dato {
       display: flex;
       flex-wrap: wrap;
       align-items: baseline;
       column-gap: 4px;
     }
 
-    .perfil-continentes-dato + .perfil-continentes-dato {
+    .perfil-estadistica-dato + .perfil-estadistica-dato {
       margin-top: 3px;
     }
 
@@ -1158,7 +1150,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       color: var(--perfil-peor);
     }
 
-    .perfil-continentes-porcentaje {
+    .perfil-estadistica-valor {
       white-space: nowrap;
     }
 </style>
@@ -10830,12 +10822,19 @@ function activarFilasExtraPerfil(contenedor) {
   });
 }
 
+function datoComparativoPerfil(nombre, valor, jugadas, clase) {
+  return `
+    <span class="perfil-estadistica-dato">
+      <strong class="${clase}">${nombre} <span class="perfil-estadistica-valor">${valor}</span></strong>
+      ${mostrarJugadasPerfil(jugadas)}
+    </span>
+  `;
+}
+
 function cargarPaisesPerfil(resultados, rondasPorFecha) {
 
-  const mejores = document.getElementById("profilePaisesMejores");
-  const peores = document.getElementById("profilePaisesPeores");
-
-  if (!mejores || !peores) return;
+  const contenedor = document.getElementById("profilePaisesComparativa");
+  if (!contenedor) return;
 
   const paisesPorFecha = new Map(
     (rondasPorFecha || []).map(fila => [fila.fecha, fila])
@@ -10884,6 +10883,11 @@ function cargarPaisesPerfil(resultados, rondasPorFecha) {
       cantidad: dato.cantidad
     }));
 
+  if (!clasificacion.length) {
+    contenedor.textContent = "Todavía no hay países con suficientes resultados.";
+    return;
+  }
+
   const mejoresPaises = [...clasificacion]
     .sort((a, b) => b.media - a.media || a.pais.localeCompare(b.pais))
     .slice(0, 10);
@@ -10894,66 +10898,55 @@ function cargarPaisesPerfil(resultados, rondasPorFecha) {
 
   const nombresPaises = new Intl.DisplayNames(["es"], { type: "region" });
 
-  function dibujar(lista, contenedor, titulo, clase) {
-    if (!lista.length) {
-      contenedor.textContent = "Todavía no hay países con suficientes resultados.";
-      return;
-    }
+  function celdaPais(dato, clase) {
+    // Los países pueden estar guardados como códigos o banderas.
+    const valor = String(dato.pais).trim();
 
-    const filasVisibles = 3;
-    const idTabla = contenedor.id + "Tabla";
-    const filas = lista.map((dato, indice) => {
-      // Los países pueden estar guardados como códigos o banderas.
-      const valor = String(dato.pais).trim();
+    const codigoPais = [...valor]
+      .map(caracter => {
+        const codigo = caracter.codePointAt(0);
+        return codigo >= 127462 && codigo <= 127487
+          ? String.fromCharCode(codigo - 127397)
+          : caracter;
+      })
+      .join("")
+      .toUpperCase();
 
-      const codigoPais = [...valor]
-        .map(caracter => {
-          const codigo = caracter.codePointAt(0);
-          return codigo >= 127462 && codigo <= 127487
-            ? String.fromCharCode(codigo - 127397)
-            : caracter;
-        })
-        .join("")
-        .toUpperCase();
-
-      const bandera = /^[A-Z]{2}$/.test(codigoPais)
-        ? String.fromCodePoint(
-            ...[...codigoPais].map(
-              letra => 127397 + letra.charCodeAt(0)
-            )
+    const bandera = /^[A-Z]{2}$/.test(codigoPais)
+      ? String.fromCodePoint(
+          ...[...codigoPais].map(
+            letra => 127397 + letra.charCodeAt(0)
           )
-        : "🌍";
+        )
+      : "🌍";
 
-      const nombrePais = /^(?:[A-Z]{2}|\d{3})$/.test(codigoPais)
-        ? nombresPaises.of(codigoPais)
-        : "País sin identificar";
+    const nombrePais = /^(?:[A-Z]{2}|\d{3})$/.test(codigoPais)
+      ? nombresPaises.of(codigoPais)
+      : "País sin identificar";
 
-      return `
-        <tr>
-          <td><strong class="${clase}">${indice + 1}. ${bandera} ${nombrePais}</strong></td>
-          <td><strong class="${clase}">${dato.media.toFixed(2).replace(".", ",")}</strong></td>
-          <td>${dato.cantidad}</td>
-        </tr>
-      `;
-    });
-    const tieneMasFilas = filas.length > filasVisibles;
-
-    contenedor.innerHTML = `
-      <table id="${idTabla}" class="perfil-tabla-estadisticas perfil-tabla-paises" aria-labelledby="${titulo}">
-        <thead>
-          <tr><th scope="col" aria-label="País"></th><th scope="col">Media</th><th scope="col">Jugadas</th></tr>
-        </thead>
-        <tbody>${filas.slice(0, filasVisibles).join("")}</tbody>
-        ${tieneMasFilas ? `<tbody data-fila-extra hidden>${filas.slice(filasVisibles).join("")}</tbody>` : ""}
-      </table>
-      ${tieneMasFilas ? botonFilasExtraPerfil(idTabla) : ""}
-    `;
-
-    activarFilasExtraPerfil(contenedor);
+    return datoComparativoPerfil(`${bandera} ${nombrePais}`, dato.media.toFixed(2).replace(".", ","), dato.cantidad, clase);
   }
 
-  dibujar(mejoresPaises, mejores, "profilePaisesMejoresTitulo", "perfil-estadistica-mejor");
-  dibujar(peoresPaises, peores, "profilePaisesPeoresTitulo", "perfil-estadistica-peor");
+  const filasVisibles = 3;
+  const idTabla = "profilePaisesTabla";
+  const filas = mejoresPaises.map((mejor, indice) => `
+    <tr>
+      <td>${celdaPais(mejor, "perfil-estadistica-mejor")}</td>
+      <td>${celdaPais(peoresPaises[indice], "perfil-estadistica-peor")}</td>
+    </tr>
+  `);
+  const tieneMasFilas = filas.length > filasVisibles;
+
+  contenedor.innerHTML = `
+    <table id="${idTabla}" class="perfil-tabla-estadisticas perfil-tabla-paises" aria-label="Mejores y peores países">
+      <thead><tr><th scope="col">Mejor</th><th scope="col">Peor</th></tr></thead>
+      <tbody>${filas.slice(0, filasVisibles).join("")}</tbody>
+      ${tieneMasFilas ? `<tbody data-fila-extra hidden>${filas.slice(filasVisibles).join("")}</tbody>` : ""}
+    </table>
+    ${tieneMasFilas ? botonFilasExtraPerfil(idTabla) : ""}
+  `;
+
+  activarFilasExtraPerfil(contenedor);
 }
 
 
@@ -12550,12 +12543,9 @@ function resumenContinentesPerfil(filas, continentes) {
     );
   };
 
-  const celda = (datos, clase) => datos.map(dato => `
-    <span class="perfil-continentes-dato">
-      <strong class="${clase}">${dato.continente} <span class="perfil-continentes-porcentaje">${porcentajeTexto(dato.porcentaje)}</span></strong>
-      ${mostrarJugadasPerfil(dato.jugadas)}
-    </span>
-  `).join("");
+  const celda = (datos, clase) => datos.map(dato =>
+    datoComparativoPerfil(dato.continente, porcentajeTexto(dato.porcentaje), dato.jugadas, clase)
+  ).join("");
 
   const grupos = [...anios].map(([anio, fechas]) => `
     <tbody aria-label="${anio}"${mesesVisibles.has(fechas[0]) ? "" : " data-fila-extra hidden"}>
@@ -13680,11 +13670,7 @@ ${tarjetaMediaMensualPerfil(resultados)}
   <div id="profilePaisesTitulo" class="titulo-estadistica">🌍 Mis países</div>
   <div class="perfil-estadistica-nota">Histórico desde el 1-10-2026</div>
 
-  <h3 id="profilePaisesMejoresTitulo" class="perfil-estadistica-subtitulo">Países con mejor puntuación</h3>
-  <div id="profilePaisesMejores" class="perfil-estadistica-nota">Pendiente de cargar</div>
-
-  <h3 id="profilePaisesPeoresTitulo" class="perfil-estadistica-subtitulo">Países con peor puntuación</h3>
-  <div id="profilePaisesPeores" class="perfil-estadistica-nota">Pendiente de cargar</div>
+  <div id="profilePaisesComparativa" class="perfil-estadistica-nota">Pendiente de cargar</div>
 </section>
 
     </div>
