@@ -1111,6 +1111,20 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       table-layout: fixed;
     }
 
+    .perfil-pais-nombre {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .perfil-pais-cifras {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
     .ranking-lista-toggle {
       margin-top: 4px;
       width: 100%;
@@ -10932,7 +10946,13 @@ function cargarPaisesPerfil(resultados, rondasPorFecha) {
       ? nombresPaises.of(codigoPais)
       : "País sin identificar";
 
-    return datoComparativoPerfil(`${bandera} ${nombrePais}`, porcentajeTextoPerfil(dato.media), dato.cantidad, clase);
+    return `
+      <strong class="perfil-pais-nombre ${clase}">${bandera} ${nombrePais}</strong>
+      <span class="perfil-pais-cifras">
+        <strong class="${clase}">${porcentajeTextoPerfil(dato.media)}</strong>
+        ${mostrarJugadasPerfil(dato.cantidad)}
+      </span>
+    `;
   }
 
   const filasVisibles = 3;
