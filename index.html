@@ -1071,6 +1071,33 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       row-gap: 8px;
     }
 
+    .grupo-participacion-barras button.perfil-media-mes {
+      padding: 0;
+      border: 0;
+      border-radius: 4px;
+      background: transparent;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .grupo-participacion-barras button[aria-pressed="true"] {
+      background: var(--surface-soft);
+    }
+
+    .grupo-participacion-barras button:focus-visible {
+      outline: 2px solid var(--theme-focus);
+      outline-offset: -2px;
+    }
+
+    .grupo-participacion-detalle {
+      margin: 0;
+      text-align: center;
+    }
+
+    .grupo-participacion-detalle:not(:empty) {
+      margin-top: 8px;
+    }
+
     .grupo-participacion-barras .perfil-media-valor,
     .grupo-participacion-barras .grupo-participacion-records {
       font-size: 9px;
@@ -3424,6 +3451,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     </div>
   </div>
   <div id="grupoParticipacionResumen" class="perfil-estadistica-nota" aria-live="polite">Cargando participación…</div>
+  <p id="grupoParticipacionDetalle" class="perfil-estadistica-nota grupo-participacion-detalle" role="status"></p>
 </section>
 
 <section class="perfil-tarjeta-estadisticas grupo-tarjeta-estadisticas" aria-labelledby="grupoMediaMensualTitulo">
@@ -12334,11 +12362,15 @@ function calcularParticipacionGrupo(jugadores, resultados, hoy) {
     const mes = meses.get(fecha?.slice(0, 7));
     const puntos = Number(resultado.final_score);
 
-    if (!mes || !rango || fecha < rango.alta || fecha > hoy ||
-        (rango.baja && fecha >= rango.baja) || resultado.final_score == null ||
-        resultado.final_score === "" || !Number.isFinite(puntos)) continue;
+    if (!mes || fecha > hoy || resultado.jugador_id == null ||
+        resultado.final_score == null || resultado.final_score === "" ||
+        !Number.isFinite(puntos)) continue;
 
+    // Las fechas de alta y baja delimitan las partidas posibles y los récords.
+    // Una partida registrada cuenta como jugada aunque quede fuera de esas fechas.
     mes.jugadas++;
+    if (!rango || fecha < rango.alta || (rango.baja && fecha >= rango.baja)) continue;
+
     const anterior = mejoresPersonales.get(jugador);
     if (anterior === undefined || puntos > anterior) {
       mejoresPersonales.set(jugador, puntos);
@@ -12366,6 +12398,7 @@ function graficaParticipacionMensualGrupo(meses) {
   if (!columnas.length) return "Todavía no hay datos de participación.";
 
   const formatoMes = new Intl.DateTimeFormat("es-ES", { month: "short", timeZone: "UTC" });
+  const formatoMesCompleto = new Intl.DateTimeFormat("es-ES", { month: "long", year: "numeric", timeZone: "UTC" });
   const numero = new Intl.NumberFormat("es-ES");
   const claseMes = clasesExtremosPerfil(columnas.map(columna => Number(columna.porcentaje.toFixed(1))));
 
@@ -12376,6 +12409,7 @@ function graficaParticipacionMensualGrupo(meses) {
         anio: mes.slice(0, 4),
         valor: porcentajeTextoPerfil(porcentaje),
         detalleValor: `${numero.format(jugadas)} partidas jugadas de ${numero.format(posibles)} posibles`,
+        mesDetalle: formatoMesCompleto.format(new Date(mes + "-01T00:00:00Z")),
         altura: porcentaje * 1.05,
         clase: claseMes(Number(porcentaje.toFixed(1))),
         pie: `<span class="perfil-jugadas grupo-participacion-records">
@@ -12388,9 +12422,20 @@ function graficaParticipacionMensualGrupo(meses) {
   `;
 }
 
+document.getElementById("grupoParticipacionResumen").addEventListener("click", event => {
+  const barra = event.target.closest("button[data-detalle-participacion]");
+  if (!barra) return;
+
+  const seleccionada = barra.getAttribute("aria-pressed") === "true";
+  event.currentTarget.querySelector('button[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
+  barra.setAttribute("aria-pressed", String(!seleccionada));
+  document.getElementById("grupoParticipacionDetalle").textContent = seleccionada ? "" : barra.dataset.detalleParticipacion;
+});
+
 async function cargarParticipacionGrupo(resultados, hoy) {
   const contenedor = document.getElementById("grupoParticipacionResumen");
   contenedor.textContent = "Cargando participación…";
+  document.getElementById("grupoParticipacionDetalle").textContent = "";
 
   try {
     const [jugadores, partidas] = await Promise.all([obtenerJugadoresParticipacionGrupo(), resultados]);
@@ -12726,16 +12771,20 @@ function clasesExtremosPerfil(valores) {
   };
 }
 
-function barraEstadisticaPerfil({ etiqueta, anio, valor, detalleValor, altura, jugadas, clase, pie = mostrarJugadasPerfil(jugadas) }) {
+function barraEstadisticaPerfil({ etiqueta, anio, valor, detalleValor, mesDetalle, altura, jugadas, clase, pie = mostrarJugadasPerfil(jugadas) }) {
+  const elemento = mesDetalle ? "button" : "div";
+  const atributos = mesDetalle
+    ? ` type="button" aria-pressed="false" aria-controls="grupoParticipacionDetalle" data-detalle-participacion="${mesDetalle.charAt(0).toUpperCase() + mesDetalle.slice(1)} · ${detalleValor}" title="${detalleValor}"`
+    : "";
   return `
-    <div class="perfil-media-mes${clase}">
+    <${elemento} class="perfil-media-mes${clase}"${atributos}>
       <span class="perfil-media-columna">
         <strong class="perfil-media-valor"${detalleValor ? ` title="${detalleValor}"` : ""}>${valor}</strong>
         <span class="perfil-media-barra" style="--altura-mensual:${altura}px" aria-hidden="true"></span>
       </span>
       ${pie}
       <span class="perfil-media-etiqueta">${etiqueta}${anio ? `<small>${anio}</small>` : ""}</span>
-    </div>
+    </${elemento}>
   `;
 }
 
