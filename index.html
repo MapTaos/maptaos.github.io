@@ -821,7 +821,8 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
         padding: 8px;
       }
     
-      #rankingClub100 {
+      #rankingClub100,
+      #club100Resumen {
         margin-left: -3px;
         margin-right: -3px;
       }
@@ -1005,6 +1006,70 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
     :root[data-tema="oscuro"] .perfil-tarjeta-estadisticas {
       --barra-mensual: #858585;
+    }
+
+    .club100-resumen {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) repeat(5, minmax(0, 25px)) 34px;
+      align-items: center;
+      gap: 2px;
+      margin-bottom: 8px;
+      padding: 8px 16px;
+      border: 1px solid var(--divider-strong);
+      border-radius: 8px;
+      background: var(--surface-subtle);
+      color: var(--text-strong);
+      font-size: 12px;
+      font-weight: bold;
+      text-align: center;
+    }
+
+    .club100-resumen > :first-child {
+      text-align: left;
+    }
+
+    .club100-resumen[hidden] {
+      display: none;
+    }
+
+    .grupo-participacion-nav {
+      display: flex;
+      gap: 4px;
+      margin: 8px 0;
+    }
+
+    .grupo-participacion-nav button {
+      flex: 1 1 0;
+      min-width: 0;
+      padding: 5px 2px;
+      border: 1px solid var(--button-border);
+      border-radius: 6px;
+      background: var(--button-idle);
+      color: var(--text-strong);
+      font-size: 12px;
+    }
+
+    .grupo-participacion-nav button[aria-pressed="true"] {
+      background: var(--button-selected);
+      color: var(--button-selected-text);
+    }
+
+    .grupo-participacion-nav button:disabled {
+      opacity: .4;
+      cursor: not-allowed;
+    }
+
+    .grupo-participacion-tabla {
+      table-layout: fixed;
+    }
+
+    .grupo-participacion-tabla th:not(:first-child),
+    .grupo-participacion-tabla td {
+      text-align: center;
+    }
+
+    .grupo-participacion-tabla td:nth-child(2) {
+      white-space: nowrap;
     }
 
     .grupo-tarjeta-estadisticas {
@@ -1196,6 +1261,10 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
     .perfil-tabla-estadisticas tbody th {
       white-space: nowrap;
+    }
+
+    .grupo-participacion-tabla tbody th {
+      white-space: normal;
     }
 
     .perfil-tabla-estadisticas tbody tr > * {
@@ -3126,6 +3195,8 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 <!-- FIN NAVEGACIÓN MENSUAL CLUB DE LOS 100 -->
 
   
+  <div id="club100Resumen" class="club100-resumen" aria-label="Totales del Club de los 100" hidden></div>
+
   <div id="rankingClub100" class="placeholder">
      Cargando Club de los 100...
   </div>
@@ -3321,6 +3392,17 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
 <!-- ESTADÍSTICAS DEL GRUPO -->
 <div id="seccionEstadisticasGrupo" class="hidden">
+
+<section class="perfil-tarjeta-estadisticas grupo-tarjeta-estadisticas" aria-labelledby="grupoParticipacionTitulo">
+  <div id="grupoParticipacionTitulo" class="titulo-estadistica">🎮 Participación del grupo</div>
+  <div id="grupoParticipacionNav" class="grupo-participacion-nav" role="group" aria-label="Período de participación">
+    <button type="button" data-participacion="anterior" disabled>◀ Anterior</button>
+    <button type="button" data-participacion="actual" aria-pressed="true">Actual</button>
+    <button type="button" data-participacion="siguiente" disabled>Siguiente ▶</button>
+    <button type="button" data-participacion="total" aria-pressed="false">Total</button>
+  </div>
+  <div id="grupoParticipacionResumen" class="perfil-estadistica-nota" aria-live="polite">Cargando participación…</div>
+</section>
 
 <section class="perfil-tarjeta-estadisticas grupo-tarjeta-estadisticas" aria-labelledby="grupoMediaMensualTitulo">
   <div id="grupoMediaMensualTitulo" class="titulo-estadistica">📊 Media por mes del grupo</div>
@@ -6992,12 +7074,18 @@ document.getElementById("selectorPeriodoClub100")
   
 
 // CLUB DE LOS 100 — Desde el 1 de octubre de 2026
+let consultaClub100 = 0;
+
 async function cargarRankingClub100() {
 
   const contenedor =
     document.getElementById("rankingClub100");
 
   if (!contenedor) return;
+  const resumen = document.getElementById("club100Resumen");
+  const numeroConsulta = ++consultaClub100;
+  const mensual = periodoClub100 === "mensual";
+  resumen.hidden = true;
   actualizarNavegacionClub100();
   if (!contenedor.innerHTML.trim()) {
     contenedor.textContent = "Cargando Club de los 100...";
@@ -7008,7 +7096,7 @@ async function cargarRankingClub100() {
 let fechaInicioClub100 = "2026-10-01";
 let fechaFinClub100 = null;
 
-if (periodoClub100 === "mensual") {
+if (mensual) {
   const hoy = fechaMadridISO();
   const [anioActual, mesActual] = hoy.split("-").map(Number);
 
@@ -7052,7 +7140,7 @@ while (true) {
     .select("jugador_id, fecha, ronda_1, ronda_2, ronda_3, ronda_4, ronda_5")
     .gte("fecha", fechaInicioClub100);
 
-  if (periodoClub100 === "mensual") {
+  if (mensual) {
     consulta = consulta.lt("fecha", fechaFinClub100);
   }
 
@@ -7075,6 +7163,8 @@ while (true) {
   desde += tamanoPagina;
 }
 
+
+  if (numeroConsulta !== consultaClub100) return;
 
   if (errorJugadores || errorResultados) {
     console.error(
@@ -7136,6 +7226,16 @@ while (true) {
       a.nombre.localeCompare(b.nombre, "es")
     );
 
+  const columnas = [1, 2, 3, 4, 5];
+  const totales = columnas.map(n => clasificacion.reduce((suma, jugador) => suma + jugador.dias[n], 0));
+  const total = clasificacion.reduce((suma, jugador) => suma + jugador.total, 0);
+  resumen.innerHTML = `
+    <span>Total</span>
+    ${totales.map((valor, indice) => `<span aria-label="${columnas[indice]} rondas de 100: ${valor} días">${valor}</span>`).join("")}
+    <strong aria-label="Total de rondas de 100: ${total}">${total}</strong>
+  `;
+  resumen.hidden = false;
+
   if (!clasificacion.length) {
     contenedor.textContent =
       "Todavía no hay rondas de 100 puntos.";
@@ -7143,7 +7243,6 @@ while (true) {
   }
 
   // Construir tabla compacta
-  const columnas = [1, 2, 3, 4, 5];
 
   const cabecera = `
     <div style="
@@ -12118,7 +12217,7 @@ async function cargarContinentesGrupo() {
   activarFilasExtraPerfil(contenedor);
 }
 
-async function obtenerResultadosGrupo() {
+async function obtenerResultadosGrupo(hoy) {
 
   const resultados = [];
   const tamanoPagina = 1000;
@@ -12127,9 +12226,11 @@ async function obtenerResultadosGrupo() {
 
     const { data, error } = await supabaseClient
       .from("resultados")
-      .select("fecha, final_score")
-      .gte("fecha", "2026-10-01")
+      .select("fecha, final_score, jugador_id")
+      .gte("fecha", FECHA_INICIO_DISTRIBUCION)
+      .lte("fecha", hoy)
       .order("fecha", { ascending: true })
+      .order("created_at", { ascending: true })
       .order("jugador_id", { ascending: true })
       .range(desde, desde + tamanoPagina - 1);
 
@@ -12150,6 +12251,160 @@ async function obtenerResultadosGrupo() {
 
 
   
+async function obtenerJugadoresParticipacionGrupo() {
+  const jugadores = [];
+  const tamanoPagina = 1000;
+
+  for (let desde = 0; ; desde += tamanoPagina) {
+    const { data, error } = await supabaseClient
+      .from("jugadores")
+      .select("id, fecha_alta, fecha_baja")
+      .order("id", { ascending: true })
+      .range(desde, desde + tamanoPagina - 1);
+
+    if (error) throw error;
+
+    jugadores.push(...(data || []));
+    if (!data || data.length < tamanoPagina) return jugadores;
+  }
+}
+
+function calcularParticipacionGrupo(jugadores, resultados, hoy) {
+  const inicioHistorico = FECHA_INICIO_DISTRIBUCION;
+  const rangos = new Map(jugadores.map(jugador => {
+    const alta = jugador.fecha_alta?.slice(0, 10);
+    return [String(jugador.id), {
+      alta: alta && alta > inicioHistorico ? alta : inicioHistorico,
+      baja: jugador.fecha_baja?.slice(0, 10) || null
+    }];
+  }));
+  const meses = new Map();
+  const total = { jugadas: 0, posibles: 0, personales: 0, absolutos: 0 };
+
+  const diaMs = 86400000;
+  const manana = new Date(Date.parse(hoy) + diaMs).toISOString().slice(0, 10);
+  const primerMes = new Date(inicioHistorico + "T00:00:00Z");
+  for (const mes = new Date(primerMes); mes.toISOString().slice(0, 10) <= hoy; mes.setUTCMonth(mes.getUTCMonth() + 1)) {
+    const clave = mes.toISOString().slice(0, 7);
+    const inicioMes = clave + "-01";
+    const siguienteMes = new Date(Date.UTC(mes.getUTCFullYear(), mes.getUTCMonth() + 1, 1)).toISOString().slice(0, 10);
+    const limiteMes = siguienteMes < manana ? siguienteMes : manana;
+    let posibles = 0;
+
+    for (const { alta, baja } of rangos.values()) {
+      const inicio = alta > inicioMes ? alta : inicioMes;
+      const fin = baja && baja < limiteMes ? baja : limiteMes;
+      if (fin > inicio) posibles += (Date.parse(fin) - Date.parse(inicio)) / diaMs;
+    }
+
+    meses.set(clave, { jugadas: 0, posibles, personales: 0, absolutos: 0 });
+    total.posibles += posibles;
+  }
+
+  const mejoresPersonales = new Map();
+  let mejorAbsoluto = null;
+  for (const resultado of resultados) {
+    const jugador = String(resultado.jugador_id);
+    const rango = rangos.get(jugador);
+    const fecha = resultado.fecha;
+    const mes = meses.get(fecha?.slice(0, 7));
+    const puntos = Number(resultado.final_score);
+
+    if (!mes || !rango || fecha < rango.alta || fecha > hoy ||
+        (rango.baja && fecha >= rango.baja) || resultado.final_score == null ||
+        resultado.final_score === "" || !Number.isFinite(puntos)) continue;
+
+    mes.jugadas++;
+    total.jugadas++;
+    const anterior = mejoresPersonales.get(jugador);
+    if (anterior === undefined || puntos > anterior) {
+      mejoresPersonales.set(jugador, puntos);
+      if (anterior !== undefined) {
+        mes.personales++;
+        total.personales++;
+      }
+    }
+
+    if (mejorAbsoluto === null || puntos > mejorAbsoluto) {
+      if (mejorAbsoluto !== null) {
+        mes.absolutos++;
+        total.absolutos++;
+      }
+      mejorAbsoluto = puntos;
+    }
+  }
+
+  return { meses, total };
+}
+
+let datosParticipacionGrupo = null;
+let desplazamientoParticipacionGrupo = 0;
+let mostrarParticipacionTotal = false;
+
+function mostrarParticipacionGrupo() {
+  if (!datosParticipacionGrupo) return;
+
+  const nav = document.getElementById("grupoParticipacionNav");
+  const periodo = obtenerPeriodoDistribucion("mes", desplazamientoParticipacionGrupo);
+  const anterior = obtenerPeriodoDistribucion("mes", desplazamientoParticipacionGrupo - 1);
+  nav.querySelector('[data-participacion="anterior"]').disabled = mostrarParticipacionTotal || !anterior.valido;
+  nav.querySelector('[data-participacion="siguiente"]').disabled = mostrarParticipacionTotal || desplazamientoParticipacionGrupo >= 0;
+  nav.querySelector('[data-participacion="actual"]').setAttribute("aria-pressed", String(!mostrarParticipacionTotal && desplazamientoParticipacionGrupo === 0));
+  nav.querySelector('[data-participacion="total"]').setAttribute("aria-pressed", String(mostrarParticipacionTotal));
+
+  const resumen = mostrarParticipacionTotal
+    ? datosParticipacionGrupo.total
+    : datosParticipacionGrupo.meses.get(periodo.fechaInicio.slice(0, 7));
+  const { jugadas, posibles, personales, absolutos } = resumen || { jugadas: 0, posibles: 0, personales: 0, absolutos: 0 };
+  const etiqueta = mostrarParticipacionTotal
+    ? "Total"
+    : periodo.etiqueta.charAt(0).toUpperCase() + periodo.etiqueta.slice(1);
+  const numero = new Intl.NumberFormat("es-ES");
+  const porcentaje = posibles > 0 ? porcentajeTextoPerfil(jugadas * 100 / posibles) : "—";
+
+  document.getElementById("grupoParticipacionResumen").innerHTML = `
+    <table class="perfil-tabla-estadisticas grupo-participacion-tabla" aria-label="Participación y récords del grupo">
+      <thead>
+        <tr><th scope="col">Período</th><th scope="col">Jugadas / posibles</th><th scope="col" aria-label="Participación">%</th><th scope="col">Récords</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">${etiqueta}</th>
+          <td>${numero.format(jugadas)} / ${numero.format(posibles)}</td>
+          <td>${porcentaje}</td>
+          <td>${numero.format(personales)} ${personales === 1 ? "personal" : "personales"}<br>${numero.format(absolutos)} ${absolutos === 1 ? "absoluto" : "absolutos"}</td>
+        </tr>
+      </tbody>
+    </table>
+  `;
+}
+
+document.getElementById("grupoParticipacionNav").addEventListener("click", event => {
+  const opcion = event.target.closest("button[data-participacion]")?.dataset.participacion;
+  if (!opcion || !datosParticipacionGrupo) return;
+  mostrarParticipacionTotal = opcion === "total";
+  if (opcion === "actual") desplazamientoParticipacionGrupo = 0;
+  if (opcion === "anterior") desplazamientoParticipacionGrupo--;
+  if (opcion === "siguiente") desplazamientoParticipacionGrupo++;
+  mostrarParticipacionGrupo();
+});
+
+async function cargarParticipacionGrupo(resultados, hoy) {
+  const contenedor = document.getElementById("grupoParticipacionResumen");
+  contenedor.textContent = "Cargando participación…";
+  datosParticipacionGrupo = null;
+
+  try {
+    const [jugadores, partidas] = await Promise.all([obtenerJugadoresParticipacionGrupo(), resultados]);
+    datosParticipacionGrupo = calcularParticipacionGrupo(jugadores, partidas, hoy);
+    mostrarParticipacionGrupo();
+  } catch (error) {
+    console.error("Error al cargar la participación del grupo:", error);
+    contenedor.textContent = "No se pudo cargar la participación del grupo.";
+  }
+}
+
+
 function calcularMediasDiariasGrupo(resultados) {
 
   const dias = new Map();
@@ -16944,7 +17199,7 @@ document
 
 let resultadosGrupoActuales = null;
 
-async function cargarGraficasPuntuacionGrupo() {
+async function cargarGraficasPuntuacionGrupo(resultados) {
   const mediaMensual = document.getElementById("grupoMediaMensual");
   const evolucion = document.getElementById("graficaEvolucionGrupo");
   resultadosGrupoActuales = null;
@@ -16952,7 +17207,7 @@ async function cargarGraficasPuntuacionGrupo() {
   evolucion.textContent = "Cargando evolución…";
 
   try {
-    resultadosGrupoActuales = await obtenerResultadosGrupo();
+    resultadosGrupoActuales = await resultados;
     mediaMensual.innerHTML = graficaMediaMensual(resultadosGrupoActuales) || "Todavía no hay resultados del grupo.";
     const desplazable = mediaMensual.querySelector(".perfil-media-scroll");
     if (desplazable) desplazable.scrollLeft = desplazable.scrollWidth;
@@ -16971,8 +17226,11 @@ async function cargarGraficasPuntuacionGrupo() {
 
 document.getElementById("btnEstadisticasGrupo").addEventListener("click", async () => {
   mostrarSeccionInicio("estadisticasGrupo");
+  const hoy = fechaMadridISO();
+  const resultados = obtenerResultadosGrupo(hoy);
   await Promise.all([
-    cargarGraficasPuntuacionGrupo(),
+    cargarParticipacionGrupo(resultados, hoy),
+    cargarGraficasPuntuacionGrupo(resultados),
     cargarContinentesGrupo(),
     cargarDificultadPaises()
   ]);
