@@ -1118,6 +1118,38 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       table-layout: fixed;
     }
 
+    #paisesComparativa .perfil-tabla-paises,
+    .pais-apariciones-fila {
+      font-size: 13px;
+      line-height: normal;
+    }
+
+    #paisesComparativa .perfil-tabla-paises {
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+
+    #paisesComparativa .perfil-tabla-paises thead th {
+      padding-block: 5px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    #paisesComparativa .perfil-tabla-paises tbody td,
+    .pais-apariciones-fila {
+      padding-block: 7px;
+      border-bottom: 1px solid var(--divider-soft);
+    }
+
+    #paisesComparativa .perfil-tabla-paises tbody td {
+      border-top: 0;
+      vertical-align: middle;
+    }
+
+    #paisesComparativa .perfil-jugadas {
+      font-size: inherit;
+    }
+
     .perfil-pais-dato {
       display: flex;
       flex-wrap: wrap;
@@ -9220,14 +9252,11 @@ const aparicionesPorPais = new Map();
       </div>
 
       ${visibles.map((dato, indice) => `
-        <div style="
+        <div class="pais-apariciones-fila" style="
           display:flex;
           justify-content:space-between;
           align-items:center;
           gap:8px;
-          padding:7px 0;
-          border-bottom:1px solid var(--divider-soft);
-          font-size:13px;
         ">
           <span style="min-width:0;">
             ${indice + 1}. ${dato.bandera} ${dato.nombre}
