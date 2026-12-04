@@ -853,11 +853,11 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       }
 
       /* Ajustes específicos de las gráficas del grupo */
-      #seccionEstadisticasGrupo > .card {
+      #seccionEstadisticasGrupo > .grupo-evolucion {
         padding: 8px;
       }
       
-      #seccionEstadisticasGrupo > .card > .placeholder {
+      #seccionEstadisticasGrupo > .grupo-evolucion > .placeholder {
         padding: 8px;
       }
 
@@ -932,12 +932,12 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
       
       /* Ajustes específicos de las gráficas del grupo */
-      #seccionEstadisticasGrupo > .card {
+      #seccionEstadisticasGrupo > .grupo-evolucion {
         margin-top: 18px;
         padding: 8px;
       }
       
-      #seccionEstadisticasGrupo > .card > .placeholder {
+      #seccionEstadisticasGrupo > .grupo-evolucion > .placeholder {
         padding: 8px;
       }
       
@@ -1005,6 +1005,10 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
     :root[data-tema="oscuro"] .perfil-tarjeta-estadisticas {
       --barra-mensual: #858585;
+    }
+
+    .grupo-tarjeta-estadisticas {
+      margin-top: 18px;
     }
 
     .perfil-media-scroll {
@@ -2847,7 +2851,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     </button>
 
     <button type="button" id="btnEstadisticasGrupo">
-      📈 Grupo
+      📈 Grupo y Países
     </button>
 
     <button type="button" id="btnClub100">
@@ -2878,9 +2882,6 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       🔥 Rachas
     </button>
 
-    <button type="button" id="btnDificultadPaises">
-      🌍 Países
-    </button>
   </div> 
 </div>
 
@@ -3318,8 +3319,21 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
 </div>
 
+<!-- ESTADÍSTICAS DEL GRUPO -->
+<div id="seccionEstadisticasGrupo" class="hidden">
+
+<section class="perfil-tarjeta-estadisticas grupo-tarjeta-estadisticas" aria-labelledby="grupoMediaMensualTitulo">
+  <div id="grupoMediaMensualTitulo" class="titulo-estadistica">📊 Media por mes del grupo</div>
+  <div id="grupoMediaMensual" class="perfil-estadistica-nota">Cargando media por mes…</div>
+</section>
+
+<section class="perfil-tarjeta-estadisticas grupo-tarjeta-estadisticas" aria-labelledby="grupoContinentesTitulo">
+  <div id="grupoContinentesTitulo" class="titulo-estadistica">🌍 Continentes del grupo</div>
+  <div id="grupoContinentesResumen" class="perfil-estadistica-nota">Cargando continentes…</div>
+</section>
+
 <!-- DIFICULTAD HISTÓRICA DE PAÍSES -->
-<div class="card hidden" id="seccionDificultadPaises">
+<div class="card" id="seccionDificultadPaises">
 
   <h2 class="home-section-title">
     🌍 Países del grupo
@@ -3341,15 +3355,9 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
   
 </div>
 
-
-
-
-<!-- ESTADÍSTICAS DEL GRUPO -->
-<div id="seccionEstadisticasGrupo" class="hidden">
-
   <!-- EVOLUCIÓN -->
  
-<div class="card">
+<div class="card grupo-evolucion">
   <h2 class="home-section-title">
     📈 Evolución del grupo
   </h2>
@@ -10667,7 +10675,7 @@ async function cargarMedallasContinentesPerfil(jugadorId) {
 
   const continentes = ["África", "América", "Asia", "Europa", "Oceanía"];
   if (resumen) {
-    resumen.innerHTML = resumenContinentesPerfil(data, continentes);
+    resumen.innerHTML = resumenContinentes(data, continentes, "perfilContinentes");
     activarFilasExtraPerfil(resumen);
   }
   const filasMedallas = data.filter(fila => [1, 2, 3].includes(Number(fila.posicion)));
@@ -12059,6 +12067,57 @@ function inicializarSelectorDistribucion() {
 
 
 
+async function cargarContinentesGrupo() {
+  const contenedor = document.getElementById("grupoContinentesResumen");
+  contenedor.textContent = "Cargando continentes…";
+
+  const meses = new Map();
+  const tamanoPagina = 1000;
+
+  for (let desde = 0; ; desde += tamanoPagina) {
+    const { data, error } = await supabaseClient
+      .from("ranking_continentes")
+      .select("inicio_mes, continente, puntos, rondas_jugadas")
+      .gte("inicio_mes", FECHA_INICIO_DISTRIBUCION)
+      .order("inicio_mes", { ascending: true })
+      .order("continente", { ascending: true })
+      .order("jugador_id", { ascending: true })
+      .range(desde, desde + tamanoPagina - 1);
+
+    if (error) {
+      console.error("Error al cargar los continentes del grupo:", error);
+      contenedor.textContent = "No se pudieron cargar los continentes del grupo.";
+      return;
+    }
+
+    for (const fila of data || []) {
+      const puntos = Number(fila.puntos);
+      const jugadas = Number(fila.rondas_jugadas);
+      if (fila.puntos == null || !Number.isFinite(puntos) || !Number.isInteger(jugadas) || jugadas <= 0) continue;
+
+      const clave = fila.inicio_mes + ":" + fila.continente;
+      if (!meses.has(clave)) {
+        meses.set(clave, { inicio_mes: fila.inicio_mes, continente: fila.continente, puntos: 0, rondas_jugadas: 0 });
+      }
+
+      const total = meses.get(clave);
+      total.puntos += puntos;
+      total.rondas_jugadas += jugadas;
+    }
+
+    if (!data || data.length < tamanoPagina) break;
+  }
+
+  const filas = [...meses.values()].map(fila => ({
+    ...fila,
+    porcentaje: fila.puntos / fila.rondas_jugadas
+  }));
+
+  const continentes = ["África", "América", "Asia", "Europa", "Oceanía"];
+  contenedor.innerHTML = resumenContinentes(filas, continentes, "grupoContinentes");
+  activarFilasExtraPerfil(contenedor);
+}
+
 async function obtenerResultadosGrupo() {
 
   const resultados = [];
@@ -12428,7 +12487,7 @@ function barraEstadisticaPerfil({ etiqueta, anio, valor, altura, jugadas, clase 
   `;
 }
 
-function tarjetaMediaMensualPerfil(resultados) {
+function graficaMediaMensual(resultados) {
   const meses = new Map();
 
   for (const { fecha, final_score } of resultados) {
@@ -12460,8 +12519,6 @@ function tarjetaMediaMensualPerfil(resultados) {
   const claseMes = clasesExtremosPerfil(columnas.map(mes => Math.round(mes.media)));
 
   return `
-    <section class="perfil-tarjeta-estadisticas" aria-labelledby="perfilMediaMensualTitulo">
-      <div id="perfilMediaMensualTitulo" class="titulo-estadistica">📊 Media por mes</div>
       <div class="perfil-media-scroll">
         <div class="perfil-media-barras">
           ${columnas.map(mes => barraEstadisticaPerfil({
@@ -12474,11 +12531,20 @@ function tarjetaMediaMensualPerfil(resultados) {
           })).join("")}
         </div>
       </div>
-    </section>
   `;
 }
 
-function resumenContinentesPerfil(filas, continentes) {
+function tarjetaMediaMensualPerfil(resultados) {
+  const grafica = graficaMediaMensual(resultados);
+  return grafica ? `
+    <section class="perfil-tarjeta-estadisticas" aria-labelledby="perfilMediaMensualTitulo">
+      <div id="perfilMediaMensualTitulo" class="titulo-estadistica">📊 Media por mes</div>
+      ${grafica}
+    </section>
+  ` : "";
+}
+
+function resumenContinentes(filas, continentes, idBase) {
   const meses = new Map();
   const historico = new Map();
   const formatoMes = new Intl.DateTimeFormat("es-ES", {
@@ -12502,7 +12568,7 @@ function resumenContinentesPerfil(filas, continentes) {
     total.puntos += puntos;
     total.jugadas += jugadas;
 
-    if (fila.posicion == null) continue;
+    if (jugadas < 3) continue;
     if (!meses.has(mes)) meses.set(mes, []);
     meses.get(mes).push({ continente, porcentaje, jugadas, porcentajeVisible: Number(porcentaje.toFixed(1)) });
   }
@@ -12564,16 +12630,16 @@ function resumenContinentesPerfil(filas, continentes) {
   `).join("");
 
   return `
-    <div class="perfil-estadistica-nota" id="perfilContinentesHistoricoTitulo">Histórico desde el 1-10-2026</div>
-    <div class="perfil-continentes-historico" role="group" aria-labelledby="perfilContinentesHistoricoTitulo" style="grid-template-columns:repeat(${columnas.length},minmax(0,1fr));">
+    <div class="perfil-estadistica-nota" id="${idBase}HistoricoTitulo">Histórico desde el 1-10-2026</div>
+    <div class="perfil-continentes-historico" role="group" aria-labelledby="${idBase}HistoricoTitulo" style="grid-template-columns:repeat(${columnas.length},minmax(0,1fr));">
       ${grafica}
     </div>
     ${grupos ? `
-      <table id="perfilContinentesTabla" class="perfil-tabla-estadisticas" aria-label="Mejor y peor continente por mes">
+      <table id="${idBase}Tabla" class="perfil-tabla-estadisticas" aria-label="Mejor y peor continente por mes">
         <thead><tr><th scope="col" aria-label="Mes"></th><th scope="col">Mejor</th><th scope="col">Peor</th></tr></thead>
         ${grupos}
       </table>
-      ${meses.size > mesesVisibles.size ? botonFilasExtraPerfil("perfilContinentesTabla") : ""}
+      ${meses.size > mesesVisibles.size ? botonFilasExtraPerfil(idBase + "Tabla") : ""}
     ` : ""}
   `;
 }
@@ -16487,7 +16553,6 @@ function mostrarSeccionInicio(seccion) {
     club100: "seccionClub100",
     medallero: "seccionMedallero",
     top50: "seccionTop50",
-    dificultadPaises: "seccionDificultadPaises",
     estadisticasGrupo: "seccionEstadisticasGrupo"
   };
 
@@ -16503,7 +16568,6 @@ const botones = {
   club100: "btnClub100",
   medallero: "btnMedallero",
   top50: "btnTop50",
-  dificultadPaises: "btnDificultadPaises",
   estadisticasGrupo: "btnEstadisticasGrupo"
   };
 
@@ -16538,7 +16602,6 @@ if (
   seccion === "club100" ||
   seccion === "medallero" ||
   seccion === "top50" ||
-  seccion === "dificultadPaises" ||
   seccion === "estadisticasGrupo"
 ) {
   btnMasRankings.style.background = "var(--button-selected)";
@@ -16879,53 +16942,43 @@ document
     await cargarTop50Historico();
   });
 
-document
-  .getElementById("btnDificultadPaises")
-  .addEventListener("click", async () => {
-    mostrarSeccionInicio("dificultadPaises");
-    await cargarDificultadPaises();
-  });
-
-
 let resultadosGrupoActuales = null;
 
-document
-  .getElementById("btnEstadisticasGrupo")
-  .addEventListener("click", async () => {
+async function cargarGraficasPuntuacionGrupo() {
+  const mediaMensual = document.getElementById("grupoMediaMensual");
+  const evolucion = document.getElementById("graficaEvolucionGrupo");
+  resultadosGrupoActuales = null;
+  mediaMensual.textContent = "Cargando media por mes…";
+  evolucion.textContent = "Cargando evolución…";
 
-    mostrarSeccionInicio("estadisticasGrupo");
+  try {
+    resultadosGrupoActuales = await obtenerResultadosGrupo();
+    mediaMensual.innerHTML = graficaMediaMensual(resultadosGrupoActuales) || "Todavía no hay resultados del grupo.";
+    const desplazable = mediaMensual.querySelector(".perfil-media-scroll");
+    if (desplazable) desplazable.scrollLeft = desplazable.scrollWidth;
 
-    const contenedor =
-      document.getElementById("graficaEvolucionGrupo");
+    desplazamientoMesEvolucionGrupo = 0;
+    document.querySelectorAll("#selectorEvolucionGrupo button").forEach(boton => {
+      boton.classList.toggle("active", boton.dataset.periodo === "todo");
+    });
+    mostrarEvolucionGrupo(resultadosGrupoActuales, "todo");
+  } catch (error) {
+    console.error("Error al cargar las puntuaciones del grupo:", error);
+    mediaMensual.textContent = "No se pudo cargar la media por mes.";
+    evolucion.textContent = "No se pudieron cargar los resultados.";
+  }
+}
 
-    try {
-      if (!resultadosGrupoActuales) {
-        contenedor.textContent = "Cargando evolución...";
-        resultadosGrupoActuales = await obtenerResultadosGrupo();
-      }
+document.getElementById("btnEstadisticasGrupo").addEventListener("click", async () => {
+  mostrarSeccionInicio("estadisticasGrupo");
+  await Promise.all([
+    cargarGraficasPuntuacionGrupo(),
+    cargarContinentesGrupo(),
+    cargarDificultadPaises()
+  ]);
+});
 
-      desplazamientoMesEvolucionGrupo = 0;
 
-      document
-        .querySelectorAll("#selectorEvolucionGrupo button")
-        .forEach(boton => {
-          boton.classList.toggle(
-            "active",
-            boton.dataset.periodo === "todo"
-          );
-        });
-
-      mostrarEvolucionGrupo(resultadosGrupoActuales, "todo");
-
-    } catch (error) {
-      console.error("Error al cargar evolución del grupo:", error);
-      contenedor.textContent =
-        "No se han podido cargar los resultados.";
-    }
-
-  });
-
-   
 // AQUÍ AÑADIMOS LOS FILTROS TEMPORALES
 
 document
