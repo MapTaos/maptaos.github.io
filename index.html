@@ -1131,7 +1131,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
     #paisesComparativa .perfil-tabla-paises thead th {
       padding-block: 5px;
-      font-size: 11px;
+      font-size: 12px;
       font-weight: bold;
     }
 
@@ -10813,7 +10813,7 @@ function porcentajeTextoPerfil(porcentaje) {
 function datoComparativoPerfil(nombre, valor, jugadas, clase) {
   return `
     <span class="perfil-estadistica-dato">
-      <strong class="${clase}">${nombre} <span class="perfil-estadistica-valor">${valor}</span></strong>
+      <span class="${clase}">${nombre} <strong class="perfil-estadistica-valor">${valor}</strong></span>
       ${mostrarJugadasPerfil(jugadas)}
     </span>
   `;
@@ -10918,7 +10918,7 @@ function dibujarComparativaPaises(contenedor, mejoresPaises, peoresPaises, mostr
 
     return `
       <span class="perfil-pais-dato">
-        <strong class="perfil-pais-nombre ${clase}">${bandera} ${nombrePais}</strong>
+        <span class="perfil-pais-nombre ${clase}">${bandera} ${nombrePais}</span>
         <span class="perfil-pais-cifras">
           <strong class="${clase}">${porcentajeTextoPerfil(dato.media)}</strong>
           ${mostrarCantidad(dato)}
