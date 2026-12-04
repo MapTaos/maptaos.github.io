@@ -1028,19 +1028,6 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       font-weight: bold;
     }
 
-    .club100-resumen[hidden] {
-      display: none;
-    }
-
-    .grupo-participacion-nav {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      align-items: center;
-      gap: 8px;
-      margin: 18px 0 12px;
-    }
-
     .boton-navegacion-perfil100 {
       width: auto;
       font-size: 12px;
@@ -1057,34 +1044,34 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       cursor: default;
     }
 
-    .grupo-participacion-nav [data-participacion="total"][aria-pressed="true"] {
-      background: var(--button-selected);
-      color: var(--button-selected-text);
-      border-color: var(--selected-border);
+    .grupo-participacion-cabecera {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 4px 8px;
     }
 
-    .grupo-participacion-mes {
-      margin-bottom: 8px;
-      color: var(--text-strong);
-      font-size: 14px;
-      font-weight: 600;
-      text-align: center;
+    .grupo-participacion-leyenda {
+      margin-left: auto;
+      color: var(--text-muted);
+      font-size: 10px;
+      text-align: right;
+      line-height: 1.3;
     }
 
-    .grupo-participacion-tabla {
-      table-layout: fixed;
+    .perfil-media-barras.grupo-participacion-barras {
+      width: 100%;
+      flex-wrap: wrap;
+      row-gap: 8px;
     }
 
-    .perfil-tabla-estadisticas.grupo-participacion-tabla th,
-    .perfil-tabla-estadisticas.grupo-participacion-tabla td {
-      text-align: center;
+    .grupo-participacion-barras .perfil-media-mes {
+      width: 46px;
     }
 
-    .grupo-participacion-grafica {
-      position: relative;
-      min-width: 0;
-      height: 165px;
-      margin-top: 12px;
+    .grupo-participacion-records span {
+      display: block;
     }
 
     .grupo-tarjeta-estadisticas {
@@ -3206,7 +3193,9 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 <!-- FIN NAVEGACIÓN MENSUAL CLUB DE LOS 100 -->
 
   
-  <div id="club100Resumen" class="club100-resumen" aria-label="Totales del Club de los 100" hidden></div>
+  <div id="club100Resumen" class="club100-resumen" aria-label="Totales del Club de los 100">
+    <span>Total</span><span>—</span><span>—</span><span>—</span><span>—</span><span>—</span><strong>—</strong>
+  </div>
 
   <div id="rankingClub100" class="placeholder">
      Cargando Club de los 100...
@@ -3405,17 +3394,14 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 <div id="seccionEstadisticasGrupo" class="hidden">
 
 <section class="perfil-tarjeta-estadisticas grupo-tarjeta-estadisticas" aria-labelledby="grupoParticipacionTitulo">
-  <div id="grupoParticipacionTitulo" class="titulo-estadistica">🎮 Participación del grupo</div>
-  <div id="grupoParticipacionNav" class="grupo-participacion-nav" role="group" aria-label="Período de participación">
-    <button type="button" class="boton-navegacion-perfil100" data-participacion="anterior" disabled>◀ Anterior</button>
-    <button type="button" class="boton-navegacion-perfil100" data-participacion="actual" aria-pressed="true">Actual</button>
-    <button type="button" class="boton-navegacion-perfil100" data-participacion="siguiente" disabled>Siguiente ▶</button>
-    <button type="button" class="boton-navegacion-perfil100" data-participacion="total" aria-pressed="false">Total</button>
+  <div class="grupo-participacion-cabecera">
+    <div id="grupoParticipacionTitulo" class="titulo-estadistica">🎮 Participación diaria del grupo</div>
+    <div class="grupo-participacion-leyenda">
+      <strong>RP</strong> Récords personales<br>
+      <strong>RA</strong> Récords absolutos
+    </div>
   </div>
   <div id="grupoParticipacionResumen" class="perfil-estadistica-nota" aria-live="polite">Cargando participación…</div>
-  <div id="grupoParticipacionGrafica" class="grupo-participacion-grafica" hidden>
-    <canvas id="graficaParticipacionMensual" role="img" aria-label="Evolución mensual de la participación del grupo"></canvas>
-  </div>
 </section>
 
 <section class="perfil-tarjeta-estadisticas grupo-tarjeta-estadisticas" aria-labelledby="grupoMediaMensualTitulo">
@@ -4319,7 +4305,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
           // El cambio sigue disponible durante esta visita.
         }
 
-        ["evolutionChart", "evolutionChartGrupo", "graficaParticipacionMensual"].forEach(id => {
+        ["evolutionChart", "evolutionChartGrupo"].forEach(id => {
           window.Chart?.getChart(id)?.update("none");
         });
       });
@@ -7099,7 +7085,7 @@ async function cargarRankingClub100() {
   const resumen = document.getElementById("club100Resumen");
   const numeroConsulta = ++consultaClub100;
   const mensual = periodoClub100 === "mensual";
-  resumen.hidden = true;
+  resumen.setAttribute("aria-busy", "true");
   actualizarNavegacionClub100();
   if (!contenedor.innerHTML.trim()) {
     contenedor.textContent = "Cargando Club de los 100...";
@@ -7179,8 +7165,13 @@ while (true) {
 
 
   if (numeroConsulta !== consultaClub100) return;
+  resumen.setAttribute("aria-busy", "false");
 
   if (errorJugadores || errorResultados) {
+    resumen.querySelectorAll(":scope > :not(:first-child)").forEach(celda => {
+      celda.textContent = "—";
+      celda.removeAttribute("aria-label");
+    });
     console.error(
       "Error cargando Club de los 100:",
       errorJugadores || errorResultados
@@ -7248,7 +7239,6 @@ while (true) {
     ${totales.map((valor, indice) => `<span aria-label="${columnas[indice]} rondas de 100: ${valor} días">${valor}</span>`).join("")}
     <strong aria-label="Total de rondas de 100: ${total}">${total}</strong>
   `;
-  resumen.hidden = false;
 
   if (!clasificacion.length) {
     contenedor.textContent =
@@ -12293,7 +12283,6 @@ function calcularParticipacionGrupo(jugadores, resultados, hoy) {
     }];
   }));
   const meses = new Map();
-  const total = { jugadas: 0, posibles: 0, personales: 0, absolutos: 0 };
 
   const diaMs = 86400000;
   const manana = new Date(Date.parse(hoy) + diaMs).toISOString().slice(0, 10);
@@ -12312,7 +12301,6 @@ function calcularParticipacionGrupo(jugadores, resultados, hoy) {
     }
 
     meses.set(clave, { jugadas: 0, posibles, personales: 0, absolutos: 0 });
-    total.posibles += posibles;
   }
 
   const mejoresPersonales = new Map();
@@ -12329,179 +12317,65 @@ function calcularParticipacionGrupo(jugadores, resultados, hoy) {
         resultado.final_score === "" || !Number.isFinite(puntos)) continue;
 
     mes.jugadas++;
-    total.jugadas++;
     const anterior = mejoresPersonales.get(jugador);
     if (anterior === undefined || puntos > anterior) {
       mejoresPersonales.set(jugador, puntos);
       if (anterior !== undefined) {
         mes.personales++;
-        total.personales++;
       }
     }
 
     if (mejorAbsoluto === null || puntos > mejorAbsoluto) {
       if (mejorAbsoluto !== null) {
         mes.absolutos++;
-        total.absolutos++;
       }
       mejorAbsoluto = puntos;
     }
   }
 
-  return { meses, total };
+  return meses;
 }
 
-let datosParticipacionGrupo = null;
-let desplazamientoParticipacionGrupo = 0;
-let mostrarParticipacionTotal = false;
+function graficaParticipacionMensualGrupo(meses) {
+  const columnas = [...meses.entries()]
+    .filter(([, datos]) => datos.posibles > 0)
+    .map(([mes, datos]) => ({ mes, ...datos, porcentaje: datos.jugadas * 100 / datos.posibles }));
 
-function mostrarParticipacionGrupo() {
-  if (!datosParticipacionGrupo) return;
+  if (!columnas.length) return "Todavía no hay datos de participación.";
 
-  const nav = document.getElementById("grupoParticipacionNav");
-  const periodo = obtenerPeriodoDistribucion("mes", desplazamientoParticipacionGrupo);
-  const anterior = obtenerPeriodoDistribucion("mes", desplazamientoParticipacionGrupo - 1);
-  nav.querySelector('[data-participacion="anterior"]').disabled = mostrarParticipacionTotal || !anterior.valido;
-  nav.querySelector('[data-participacion="siguiente"]').disabled = mostrarParticipacionTotal || desplazamientoParticipacionGrupo >= 0;
-  nav.querySelector('[data-participacion="actual"]').setAttribute("aria-pressed", String(!mostrarParticipacionTotal && desplazamientoParticipacionGrupo === 0));
-  nav.querySelector('[data-participacion="total"]').setAttribute("aria-pressed", String(mostrarParticipacionTotal));
-
-  const resumen = mostrarParticipacionTotal
-    ? datosParticipacionGrupo.total
-    : datosParticipacionGrupo.meses.get(periodo.fechaInicio.slice(0, 7));
-  const { jugadas, posibles, personales, absolutos } = resumen || { jugadas: 0, posibles: 0, personales: 0, absolutos: 0 };
-  const etiqueta = periodo.etiqueta.charAt(0).toUpperCase() + periodo.etiqueta.slice(1);
+  const formatoMes = new Intl.DateTimeFormat("es-ES", { month: "short", timeZone: "UTC" });
   const numero = new Intl.NumberFormat("es-ES");
-  const porcentaje = posibles > 0 ? porcentajeTextoPerfil(jugadas * 100 / posibles) : "—";
+  const claseMes = clasesExtremosPerfil(columnas.map(columna => Number(columna.porcentaje.toFixed(1))));
 
-  document.getElementById("grupoParticipacionResumen").innerHTML = `
-    ${mostrarParticipacionTotal ? "" : `<div class="grupo-participacion-mes">${etiqueta}</div>`}
-    <table class="perfil-tabla-estadisticas grupo-participacion-tabla" aria-label="Participación y récords del grupo">
-      <thead>
-        <tr><th scope="col">Jugadas / posibles</th><th scope="col" aria-label="Participación">%</th><th scope="col">Récords</th></tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td>${numero.format(jugadas)} / ${numero.format(posibles)}</td>
-          <td>${porcentaje}</td>
-          <td>${numero.format(personales)} ${personales === 1 ? "personal" : "personales"}<br>${numero.format(absolutos)} ${absolutos === 1 ? "absoluto" : "absolutos"}</td>
-        </tr>
-      </tbody>
-    </table>
+  return `
+    <div class="perfil-media-barras grupo-participacion-barras">
+      ${columnas.map(({ mes, porcentaje, personales, absolutos }) => barraEstadisticaPerfil({
+        etiqueta: formatoMes.format(new Date(mes + "-01T00:00:00Z")).replace(/\.$/, ""),
+        anio: mes.slice(0, 4),
+        valor: porcentajeTextoPerfil(porcentaje),
+        altura: porcentaje * 1.05,
+        clase: claseMes(Number(porcentaje.toFixed(1))),
+        pie: `<span class="perfil-jugadas grupo-participacion-records">
+          <span>RP ${numero.format(personales)}</span><span>RA ${numero.format(absolutos)}</span>
+        </span>`
+      })).join("")}
+    </div>
   `;
-}
-
-document.getElementById("grupoParticipacionNav").addEventListener("click", event => {
-  const opcion = event.target.closest("button[data-participacion]")?.dataset.participacion;
-  if (!opcion || !datosParticipacionGrupo) return;
-  mostrarParticipacionTotal = opcion === "total";
-  if (opcion === "actual") desplazamientoParticipacionGrupo = 0;
-  if (opcion === "anterior") desplazamientoParticipacionGrupo--;
-  if (opcion === "siguiente") desplazamientoParticipacionGrupo++;
-  mostrarParticipacionGrupo();
-});
-
-function dibujarParticipacionMensualGrupo(meses) {
-  const contenedor = document.getElementById("grupoParticipacionGrafica");
-  const canvas = document.getElementById("graficaParticipacionMensual");
-  Chart.getChart(canvas)?.destroy();
-
-  const datos = [...meses.values()].map(({ jugadas, posibles }) =>
-    posibles > 0 ? jugadas * 100 / posibles : null
-  );
-  const valores = datos.filter(valor => valor !== null);
-  contenedor.hidden = valores.length === 0;
-  if (contenedor.hidden) return;
-
-  const mesCorto = new Intl.DateTimeFormat("es-ES", {
-    month: "short", year: "2-digit", timeZone: "UTC"
-  });
-  const etiquetas = [...meses.keys()].map(mes => mesCorto.format(new Date(mes + "-01T00:00:00Z")));
-  const claseMes = clasesExtremosPerfil(valores.map(valor => Number(valor.toFixed(1))));
-  const variableColor = datos.map(valor => {
-    if (valor === null) return "--barra-mensual";
-    const clase = claseMes(Number(valor.toFixed(1)));
-    if (clase === " perfil-media-mejor") return "--perfil-mejor";
-    if (clase === " perfil-media-peor") return "--perfil-peor";
-    return "--barra-mensual";
-  });
-
-  const porcentajesSobreBarras = {
-    id: "porcentajesSobreBarras",
-    afterDatasetsDraw(chart) {
-      const { ctx, chartArea } = chart;
-      if (chartArea.width / datos.length < 48) return;
-
-      const estilos = getComputedStyle(canvas);
-      ctx.save();
-      ctx.font = `700 11px ${estilos.fontFamily}`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "bottom";
-
-      chart.getDatasetMeta(0).data.forEach((barra, indice) => {
-        if (datos[indice] === null) return;
-
-        const color = variableColor[indice] === "--barra-mensual"
-          ? "--text-strong"
-          : variableColor[indice];
-        ctx.fillStyle = estilos.getPropertyValue(color);
-        ctx.fillText(porcentajeTextoPerfil(datos[indice]), barra.x, barra.y - 3);
-      });
-
-      ctx.restore();
-    }
-  };
-
-  new Chart(canvas, {
-    type: "bar",
-    plugins: [porcentajesSobreBarras],
-    data: {
-      labels: etiquetas,
-      datasets: [{
-        label: "Participación mensual",
-        data: datos,
-        backgroundColor: contexto => getComputedStyle(canvas).getPropertyValue(variableColor[contexto.dataIndex] || "--barra-mensual"),
-        borderRadius: { topLeft: 4, topRight: 4 },
-        maxBarThickness: 24,
-        minBarLength: 2
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      layout: { padding: { top: 18 } },
-      plugins: {
-        legend: { display: false },
-        tooltip: { callbacks: { label: item => porcentajeTextoPerfil(item.parsed.y) } }
-      },
-      scales: {
-        x: {
-          ticks: { autoSkip: true, maxRotation: 0, color: () => colorTemaMapTaos("--chart-axis-text") },
-          grid: { display: false }
-        },
-        y: { min: 0, max: 100, display: false }
-      }
-    }
-  });
 }
 
 async function cargarParticipacionGrupo(resultados, hoy) {
   const contenedor = document.getElementById("grupoParticipacionResumen");
   contenedor.textContent = "Cargando participación…";
-  document.getElementById("grupoParticipacionGrafica").hidden = true;
-  datosParticipacionGrupo = null;
 
   try {
     const [jugadores, partidas] = await Promise.all([obtenerJugadoresParticipacionGrupo(), resultados]);
-    datosParticipacionGrupo = calcularParticipacionGrupo(jugadores, partidas, hoy);
-    mostrarParticipacionGrupo();
-    dibujarParticipacionMensualGrupo(datosParticipacionGrupo.meses);
+    const meses = calcularParticipacionGrupo(jugadores, partidas, hoy);
+    contenedor.innerHTML = graficaParticipacionMensualGrupo(meses);
   } catch (error) {
     console.error("Error al cargar la participación del grupo:", error);
     contenedor.textContent = "No se pudo cargar la participación del grupo.";
   }
 }
-
 
 function calcularMediasDiariasGrupo(resultados) {
 
@@ -12827,14 +12701,14 @@ function clasesExtremosPerfil(valores) {
   };
 }
 
-function barraEstadisticaPerfil({ etiqueta, anio, valor, altura, jugadas, clase }) {
+function barraEstadisticaPerfil({ etiqueta, anio, valor, altura, jugadas, clase, pie = mostrarJugadasPerfil(jugadas) }) {
   return `
     <div class="perfil-media-mes${clase}">
       <span class="perfil-media-columna">
         <strong class="perfil-media-valor">${valor}</strong>
         <span class="perfil-media-barra" style="--altura-mensual:${altura}px" aria-hidden="true"></span>
       </span>
-      ${mostrarJugadasPerfil(jugadas)}
+      ${pie}
       <span class="perfil-media-etiqueta">${etiqueta}${anio ? `<small>${anio}</small>` : ""}</span>
     </div>
   `;
