@@ -12409,46 +12409,77 @@ function dibujarParticipacionMensualGrupo(meses) {
   const datos = [...meses.values()].map(({ jugadas, posibles }) =>
     posibles > 0 ? jugadas * 100 / posibles : null
   );
-  contenedor.hidden = datos.every(valor => valor === null);
+  const valores = datos.filter(valor => valor !== null);
+  contenedor.hidden = valores.length === 0;
   if (contenedor.hidden) return;
 
   const mesCorto = new Intl.DateTimeFormat("es-ES", {
     month: "short", year: "2-digit", timeZone: "UTC"
   });
   const etiquetas = [...meses.keys()].map(mes => mesCorto.format(new Date(mes + "-01T00:00:00Z")));
+  const claseMes = clasesExtremosPerfil(valores.map(valor => Number(valor.toFixed(1))));
+  const variableColor = datos.map(valor => {
+    if (valor === null) return "--barra-mensual";
+    const clase = claseMes(Number(valor.toFixed(1)));
+    if (clase === " perfil-media-mejor") return "--perfil-mejor";
+    if (clase === " perfil-media-peor") return "--perfil-peor";
+    return "--barra-mensual";
+  });
+
+  const porcentajesSobreBarras = {
+    id: "porcentajesSobreBarras",
+    afterDatasetsDraw(chart) {
+      const { ctx, chartArea } = chart;
+      if (chartArea.width / datos.length < 48) return;
+
+      const estilos = getComputedStyle(canvas);
+      ctx.save();
+      ctx.font = `700 11px ${estilos.fontFamily}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+
+      chart.getDatasetMeta(0).data.forEach((barra, indice) => {
+        if (datos[indice] === null) return;
+
+        const color = variableColor[indice] === "--barra-mensual"
+          ? "--text-strong"
+          : variableColor[indice];
+        ctx.fillStyle = estilos.getPropertyValue(color);
+        ctx.fillText(porcentajeTextoPerfil(datos[indice]), barra.x, barra.y - 3);
+      });
+
+      ctx.restore();
+    }
+  };
 
   new Chart(canvas, {
-    type: "line",
+    type: "bar",
+    plugins: [porcentajesSobreBarras],
     data: {
       labels: etiquetas,
       datasets: [{
         label: "Participación mensual",
         data: datos,
-        borderColor: () => colorTemaMapTaos("--chart-score"),
-        backgroundColor: () => colorTemaMapTaos("--chart-score"),
-        borderWidth: 2,
-        pointRadius: 2,
-        pointHitRadius: 12
+        backgroundColor: contexto => getComputedStyle(canvas).getPropertyValue(variableColor[contexto.dataIndex] || "--barra-mensual"),
+        borderRadius: { topLeft: 4, topRight: 4 },
+        maxBarThickness: 24,
+        minBarLength: 2
       }]
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      layout: { padding: { top: 18 } },
       plugins: {
         legend: { display: false },
         tooltip: { callbacks: { label: item => porcentajeTextoPerfil(item.parsed.y) } }
       },
       scales: {
         x: {
-          ticks: { autoSkip: true, maxTicksLimit: 6, maxRotation: 0, color: () => colorTemaMapTaos("--chart-axis-text") },
+          ticks: { autoSkip: true, maxRotation: 0, color: () => colorTemaMapTaos("--chart-axis-text") },
           grid: { display: false }
         },
-        y: {
-          min: 0,
-          max: 100,
-          ticks: { stepSize: 25, callback: valor => valor + " %", color: () => colorTemaMapTaos("--chart-axis-text") },
-          grid: { color: () => colorTemaMapTaos("--chart-grid") }
-        }
+        y: { min: 0, max: 100, display: false }
       }
     }
   });
