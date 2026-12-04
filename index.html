@@ -1020,12 +1020,12 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       background: var(--surface-subtle);
       color: var(--text-strong);
       font-size: 12px;
-      font-weight: bold;
       text-align: center;
     }
 
     .club100-resumen > :first-child {
       text-align: left;
+      font-weight: bold;
     }
 
     .club100-resumen[hidden] {
@@ -1034,42 +1034,57 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
     .grupo-participacion-nav {
       display: flex;
-      gap: 4px;
-      margin: 8px 0;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      margin: 18px 0 12px;
     }
 
-    .grupo-participacion-nav button {
-      flex: 1 1 0;
-      min-width: 0;
-      padding: 5px 2px;
-      border: 1px solid var(--button-border);
-      border-radius: 6px;
-      background: var(--button-idle);
-      color: var(--text-strong);
+    .boton-navegacion-perfil100 {
+      width: auto;
       font-size: 12px;
+      padding: 5px 10px;
+      border: 1px solid var(--line-neutral);
+      border-radius: 20px;
+      background: var(--surface-soft);
+      color: var(--text-strong);
+      cursor: pointer;
     }
 
-    .grupo-participacion-nav button[aria-pressed="true"] {
+    .boton-navegacion-perfil100:disabled {
+      opacity: .35;
+      cursor: default;
+    }
+
+    .grupo-participacion-nav [data-participacion="total"][aria-pressed="true"] {
       background: var(--button-selected);
       color: var(--button-selected-text);
+      border-color: var(--selected-border);
     }
 
-    .grupo-participacion-nav button:disabled {
-      opacity: .4;
-      cursor: not-allowed;
+    .grupo-participacion-mes {
+      margin-bottom: 8px;
+      color: var(--text-strong);
+      font-size: 14px;
+      font-weight: 600;
+      text-align: center;
     }
 
     .grupo-participacion-tabla {
       table-layout: fixed;
     }
 
-    .grupo-participacion-tabla th:not(:first-child),
-    .grupo-participacion-tabla td {
+    .perfil-tabla-estadisticas.grupo-participacion-tabla th,
+    .perfil-tabla-estadisticas.grupo-participacion-tabla td {
       text-align: center;
     }
 
-    .grupo-participacion-tabla td:nth-child(2) {
-      white-space: nowrap;
+    .grupo-participacion-grafica {
+      position: relative;
+      min-width: 0;
+      height: 165px;
+      margin-top: 12px;
     }
 
     .grupo-tarjeta-estadisticas {
@@ -1261,10 +1276,6 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
     .perfil-tabla-estadisticas tbody th {
       white-space: nowrap;
-    }
-
-    .grupo-participacion-tabla tbody th {
-      white-space: normal;
     }
 
     .perfil-tabla-estadisticas tbody tr > * {
@@ -3396,12 +3407,15 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 <section class="perfil-tarjeta-estadisticas grupo-tarjeta-estadisticas" aria-labelledby="grupoParticipacionTitulo">
   <div id="grupoParticipacionTitulo" class="titulo-estadistica">🎮 Participación del grupo</div>
   <div id="grupoParticipacionNav" class="grupo-participacion-nav" role="group" aria-label="Período de participación">
-    <button type="button" data-participacion="anterior" disabled>◀ Anterior</button>
-    <button type="button" data-participacion="actual" aria-pressed="true">Actual</button>
-    <button type="button" data-participacion="siguiente" disabled>Siguiente ▶</button>
-    <button type="button" data-participacion="total" aria-pressed="false">Total</button>
+    <button type="button" class="boton-navegacion-perfil100" data-participacion="anterior" disabled>◀ Anterior</button>
+    <button type="button" class="boton-navegacion-perfil100" data-participacion="actual" aria-pressed="true">Actual</button>
+    <button type="button" class="boton-navegacion-perfil100" data-participacion="siguiente" disabled>Siguiente ▶</button>
+    <button type="button" class="boton-navegacion-perfil100" data-participacion="total" aria-pressed="false">Total</button>
   </div>
   <div id="grupoParticipacionResumen" class="perfil-estadistica-nota" aria-live="polite">Cargando participación…</div>
+  <div id="grupoParticipacionGrafica" class="grupo-participacion-grafica" hidden>
+    <canvas id="graficaParticipacionMensual" role="img" aria-label="Evolución mensual de la participación del grupo"></canvas>
+  </div>
 </section>
 
 <section class="perfil-tarjeta-estadisticas grupo-tarjeta-estadisticas" aria-labelledby="grupoMediaMensualTitulo">
@@ -4305,7 +4319,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
           // El cambio sigue disponible durante esta visita.
         }
 
-        ["evolutionChart", "evolutionChartGrupo"].forEach(id => {
+        ["evolutionChart", "evolutionChartGrupo", "graficaParticipacionMensual"].forEach(id => {
           window.Chart?.getChart(id)?.update("none");
         });
       });
@@ -12356,20 +12370,18 @@ function mostrarParticipacionGrupo() {
     ? datosParticipacionGrupo.total
     : datosParticipacionGrupo.meses.get(periodo.fechaInicio.slice(0, 7));
   const { jugadas, posibles, personales, absolutos } = resumen || { jugadas: 0, posibles: 0, personales: 0, absolutos: 0 };
-  const etiqueta = mostrarParticipacionTotal
-    ? "Total"
-    : periodo.etiqueta.charAt(0).toUpperCase() + periodo.etiqueta.slice(1);
+  const etiqueta = periodo.etiqueta.charAt(0).toUpperCase() + periodo.etiqueta.slice(1);
   const numero = new Intl.NumberFormat("es-ES");
   const porcentaje = posibles > 0 ? porcentajeTextoPerfil(jugadas * 100 / posibles) : "—";
 
   document.getElementById("grupoParticipacionResumen").innerHTML = `
+    ${mostrarParticipacionTotal ? "" : `<div class="grupo-participacion-mes">${etiqueta}</div>`}
     <table class="perfil-tabla-estadisticas grupo-participacion-tabla" aria-label="Participación y récords del grupo">
       <thead>
-        <tr><th scope="col">Período</th><th scope="col">Jugadas / posibles</th><th scope="col" aria-label="Participación">%</th><th scope="col">Récords</th></tr>
+        <tr><th scope="col">Jugadas / posibles</th><th scope="col" aria-label="Participación">%</th><th scope="col">Récords</th></tr>
       </thead>
       <tbody>
         <tr>
-          <th scope="row">${etiqueta}</th>
           <td>${numero.format(jugadas)} / ${numero.format(posibles)}</td>
           <td>${porcentaje}</td>
           <td>${numero.format(personales)} ${personales === 1 ? "personal" : "personales"}<br>${numero.format(absolutos)} ${absolutos === 1 ? "absoluto" : "absolutos"}</td>
@@ -12389,15 +12401,70 @@ document.getElementById("grupoParticipacionNav").addEventListener("click", event
   mostrarParticipacionGrupo();
 });
 
+function dibujarParticipacionMensualGrupo(meses) {
+  const contenedor = document.getElementById("grupoParticipacionGrafica");
+  const canvas = document.getElementById("graficaParticipacionMensual");
+  Chart.getChart(canvas)?.destroy();
+
+  const datos = [...meses.values()].map(({ jugadas, posibles }) =>
+    posibles > 0 ? jugadas * 100 / posibles : null
+  );
+  contenedor.hidden = datos.every(valor => valor === null);
+  if (contenedor.hidden) return;
+
+  const mesCorto = new Intl.DateTimeFormat("es-ES", {
+    month: "short", year: "2-digit", timeZone: "UTC"
+  });
+  const etiquetas = [...meses.keys()].map(mes => mesCorto.format(new Date(mes + "-01T00:00:00Z")));
+
+  new Chart(canvas, {
+    type: "line",
+    data: {
+      labels: etiquetas,
+      datasets: [{
+        label: "Participación mensual",
+        data: datos,
+        borderColor: () => colorTemaMapTaos("--chart-score"),
+        backgroundColor: () => colorTemaMapTaos("--chart-score"),
+        borderWidth: 2,
+        pointRadius: 2,
+        pointHitRadius: 12
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: item => porcentajeTextoPerfil(item.parsed.y) } }
+      },
+      scales: {
+        x: {
+          ticks: { autoSkip: true, maxTicksLimit: 6, maxRotation: 0, color: () => colorTemaMapTaos("--chart-axis-text") },
+          grid: { display: false }
+        },
+        y: {
+          min: 0,
+          max: 100,
+          ticks: { stepSize: 25, callback: valor => valor + " %", color: () => colorTemaMapTaos("--chart-axis-text") },
+          grid: { color: () => colorTemaMapTaos("--chart-grid") }
+        }
+      }
+    }
+  });
+}
+
 async function cargarParticipacionGrupo(resultados, hoy) {
   const contenedor = document.getElementById("grupoParticipacionResumen");
   contenedor.textContent = "Cargando participación…";
+  document.getElementById("grupoParticipacionGrafica").hidden = true;
   datosParticipacionGrupo = null;
 
   try {
     const [jugadores, partidas] = await Promise.all([obtenerJugadoresParticipacionGrupo(), resultados]);
     datosParticipacionGrupo = calcularParticipacionGrupo(jugadores, partidas, hoy);
     mostrarParticipacionGrupo();
+    dibujarParticipacionMensualGrupo(datosParticipacionGrupo.meses);
   } catch (error) {
     console.error("Error al cargar la participación del grupo:", error);
     contenedor.textContent = "No se pudo cargar la participación del grupo.";
@@ -13428,45 +13495,15 @@ profileContent.innerHTML = `
     margin:18px 0 12px;
   ">
 
-    <button type="button" id="btnPerfil100Anterior"
-      style="
-        width:auto;
-        font-size:12px;
-        padding:5px 10px;
-        border:1px solid var(--line-neutral);
-        border-radius:20px;
-        background:var(--surface-soft);
-        color:var(--text-strong);
-        cursor:pointer;
-      ">
+    <button type="button" id="btnPerfil100Anterior" class="boton-navegacion-perfil100">
       ◀ Anterior
     </button>
 
-    <button type="button" id="btnPerfil100Actual"
-      style="
-        width:auto;
-        font-size:12px;
-        padding:5px 10px;
-        border:1px solid var(--line-neutral);
-        border-radius:20px;
-        background:var(--surface-soft);
-        color:var(--text-strong);
-        cursor:pointer;
-      ">
+    <button type="button" id="btnPerfil100Actual" class="boton-navegacion-perfil100">
       Actual
     </button>
 
-    <button type="button" id="btnPerfil100Siguiente"
-      style="
-        width:auto;
-        font-size:12px;
-        padding:5px 10px;
-        border:1px solid var(--line-neutral);
-        border-radius:20px;
-        background:var(--surface-soft);
-        color:var(--text-strong);
-        cursor:pointer;
-      ">
+    <button type="button" id="btnPerfil100Siguiente" class="boton-navegacion-perfil100">
       Siguiente ▶
     </button>
 
