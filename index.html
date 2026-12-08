@@ -840,6 +840,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       #seccionMes,
       #seccionTop20,
       #seccionTop50,
+      #seccionVersus,
       #seccionContinentes,
       #seccionMejoresMarcas,
       #seccionMediaHistorica,
@@ -1345,6 +1346,163 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     .perfil-estadistica-valor {
       white-space: nowrap;
     }
+    .versus-selectores {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .versus-selectores select {
+      width: 100%;
+      min-width: 0;
+      min-height: 38px;
+      padding: 5px 6px;
+      border: 1px solid var(--field-border);
+      border-radius: 8px;
+      background: var(--surface-subtle);
+      color: var(--text-strong);
+      font-size: 13px;
+      text-overflow: ellipsis;
+    }
+
+    .versus-selectores select:focus-visible {
+      outline: 2px solid var(--text-link);
+      outline-offset: 2px;
+    }
+
+    .versus-estado {
+      margin: 8px 0;
+      color: var(--text-muted);
+      font-size: 13px;
+      text-align: center;
+    }
+
+    .versus-estado:empty {
+      margin: 0;
+    }
+
+    .versus-tabla {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+      color: var(--text-body);
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .versus-tabla th,
+    .versus-tabla td {
+      padding: 5px 2px;
+      border-bottom: 1px solid var(--divider);
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+
+    .versus-tabla th {
+      color: var(--text-strong);
+      font-weight: 500;
+    }
+
+    .versus-tabla .versus-metrica {
+      width: 36%;
+    }
+
+    .versus-tabla .versus-separador th {
+      border-top: 1px solid var(--button-border);
+      background: var(--panel);
+      font-weight: 700;
+    }
+
+    .versus-total {
+      border-top: 1px solid var(--button-border);
+      background: var(--surface-subtle);
+    }
+
+    .versus-total th,
+    .versus-total td {
+      font-weight: 700;
+    }
+
+    .versus-secundario,
+    .versus-meses thead small {
+      display: block;
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 400;
+    }
+
+    .versus-provisional {
+      margin-left: 2px;
+      color: var(--text-muted);
+      font-size: 9px;
+      font-weight: 400;
+      white-space: nowrap;
+    }
+
+    .versus-metales {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 1px 5px;
+      margin-top: 2px;
+      font-size: 10px;
+      font-weight: 400;
+    }
+
+    .versus-metales > span,
+    .versus-cifra {
+      white-space: nowrap;
+    }
+
+    .versus-ventaja {
+      color: var(--text-positive);
+      font-weight: 700;
+    }
+
+    .versus-meses,
+    .versus-extremos {
+      margin-top: 12px;
+    }
+
+    .versus-meses caption {
+      padding: 5px 2px;
+      background: var(--panel);
+      color: var(--text-strong);
+      font-weight: 700;
+    }
+
+    .versus-meses .versus-alias {
+      width: 26%;
+    }
+
+    .versus-meses thead th,
+    .versus-meses tbody th,
+    .versus-meses td {
+      font-size: 11px;
+    }
+
+    .versus-meses tbody th {
+      text-align: left;
+    }
+
+    .versus-extremos {
+      border-top: 1px solid var(--button-border);
+    }
+
+    .versus-extremo {
+      display: block;
+    }
+
+    .versus-solo-lector {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
 </style>
 </head>
 
@@ -2999,6 +3157,10 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       🔥 Rachas
     </button>
 
+    <button type="button" id="btnVersus">
+      ⚔️ Versus
+    </button>
+
   </div> 
 </div>
 
@@ -3402,6 +3564,20 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     Cargando mejores resultados...
   </div>
 </div>
+
+<section id="seccionVersus" class="card hidden" aria-labelledby="versusTitulo">
+  <h2 class="home-section-title" id="versusTitulo">⚔️ Versus</h2>
+  <div class="versus-selectores">
+    <select id="versusJugadorA" aria-label="Jugador A" disabled>
+      <option value="">Jugador A</option>
+    </select>
+    <select id="versusJugadorB" aria-label="Jugador B" disabled>
+      <option value="">Jugador B</option>
+    </select>
+  </div>
+  <p class="versus-estado" id="versusEstado" role="status"></p>
+  <div id="versusComparacion"></div>
+</section>
 
 <div class="card hidden" id="seccionTop50">
 
@@ -7420,7 +7596,7 @@ while (true) {
   
   
   // MEDALLERO DIARIO HISTÓRICO
-async function obtenerResultadosMedallasDiarias() {
+async function obtenerResultadosMedallasDiarias(campos = "jugador_id, fecha, final_score, created_at") {
   // Recuperar todos los resultados, incluidos los históricos.
   // Se utilizan páginas para evitar el límite de filas de Supabase.
   const resultados = [];
@@ -7431,7 +7607,7 @@ async function obtenerResultadosMedallasDiarias() {
     const { data, error } =
       await supabaseClient
         .from("resultados")
-        .select("jugador_id, fecha, final_score, created_at")
+        .select(campos)
         .gte("fecha", "2026-10-01")
         .order("fecha", { ascending: true })
         .order("created_at", { ascending: true })
@@ -11050,11 +11226,7 @@ function datoComparativoPerfil(nombre, valor, jugadas, clase) {
   `;
 }
 
-function cargarPaisesPerfil(resultados, rondasPorFecha) {
-
-  const contenedor = document.getElementById("profilePaisesComparativa");
-  if (!contenedor) return;
-
+function calcularPaisesPerfil(resultados, rondasPorFecha) {
   const paisesPorFecha = new Map(
     (rondasPorFecha || []).map(fila => [fila.fecha, fila])
   );
@@ -11110,7 +11282,44 @@ function cargarPaisesPerfil(resultados, rondasPorFecha) {
     .sort((a, b) => a.media - b.media || a.pais.localeCompare(b.pais))
     .slice(0, 10);
 
+  return { mejoresPaises, peoresPaises };
+}
+
+function cargarPaisesPerfil(resultados, rondasPorFecha) {
+  const contenedor = document.getElementById("profilePaisesComparativa");
+  if (!contenedor) return;
+
+  const { mejoresPaises, peoresPaises } = calcularPaisesPerfil(resultados, rondasPorFecha);
   dibujarComparativaPaises(contenedor, mejoresPaises, peoresPaises, dato => mostrarJugadasPerfil(dato.cantidad));
+}
+
+function descripcionPaisPerfil(pais, nombresPaises) {
+  // Los países pueden estar guardados como códigos o banderas.
+  const valor = String(pais).trim();
+
+  const codigoPais = [...valor]
+    .map(caracter => {
+      const codigo = caracter.codePointAt(0);
+      return codigo >= 127462 && codigo <= 127487
+        ? String.fromCharCode(codigo - 127397)
+        : caracter;
+    })
+    .join("")
+    .toUpperCase();
+
+  const bandera = /^[A-Z]{2}$/.test(codigoPais)
+    ? String.fromCodePoint(
+        ...[...codigoPais].map(
+          letra => 127397 + letra.charCodeAt(0)
+        )
+      )
+    : "🌍";
+
+  const nombrePais = /^(?:[A-Z]{2}|\d{3})$/.test(codigoPais)
+    ? nombresPaises.of(codigoPais)
+    : "País sin identificar";
+
+  return { bandera, nombrePais };
 }
 
 function dibujarComparativaPaises(contenedor, mejoresPaises, peoresPaises, mostrarCantidad) {
@@ -11122,30 +11331,7 @@ function dibujarComparativaPaises(contenedor, mejoresPaises, peoresPaises, mostr
   const nombresPaises = new Intl.DisplayNames(["es"], { type: "region" });
 
   function celdaPais(dato, clase) {
-    // Los países pueden estar guardados como códigos o banderas.
-    const valor = String(dato.pais).trim();
-
-    const codigoPais = [...valor]
-      .map(caracter => {
-        const codigo = caracter.codePointAt(0);
-        return codigo >= 127462 && codigo <= 127487
-          ? String.fromCharCode(codigo - 127397)
-          : caracter;
-      })
-      .join("")
-      .toUpperCase();
-
-    const bandera = /^[A-Z]{2}$/.test(codigoPais)
-      ? String.fromCodePoint(
-          ...[...codigoPais].map(
-            letra => 127397 + letra.charCodeAt(0)
-          )
-        )
-      : "🌍";
-
-    const nombrePais = /^(?:[A-Z]{2}|\d{3})$/.test(codigoPais)
-      ? nombresPaises.of(codigoPais)
-      : "País sin identificar";
+    const { bandera, nombrePais } = descripcionPaisPerfil(dato.pais, nombresPaises);
 
     return `
       <span class="perfil-pais-dato">
@@ -12861,7 +13047,7 @@ function barraEstadisticaPerfil({ etiqueta, anio, valor, detalleValor, mesDetall
   `;
 }
 
-function graficaMediaMensual(resultados) {
+function calcularMediasMensuales(resultados) {
   const meses = new Map();
 
   for (const { fecha, final_score } of resultados) {
@@ -12874,6 +13060,11 @@ function graficaMediaMensual(resultados) {
     mes.partidas++;
   }
 
+  return meses;
+}
+
+function graficaMediaMensual(resultados) {
+  const meses = calcularMediasMensuales(resultados);
   if (!meses.size) return "";
 
   const formatoCorto = new Intl.DateTimeFormat("es-ES", {
@@ -12918,12 +13109,9 @@ function tarjetaMediaMensualPerfil(resultados) {
   ` : "";
 }
 
-function resumenContinentes(filas, continentes, idBase) {
+function calcularResumenContinentes(filas, continentes) {
   const meses = new Map();
   const historico = new Map();
-  const formatoMes = new Intl.DateTimeFormat("es-ES", {
-    month: "short", timeZone: "UTC"
-  });
 
   for (const fila of filas) {
     const { continente, inicio_mes: mes } = fila;
@@ -12952,7 +13140,15 @@ function resumenContinentes(filas, continentes, idBase) {
     return { continente, porcentaje: puntos / jugadas, jugadas };
   });
 
+  return { meses, columnas };
+}
+
+function resumenContinentes(filas, continentes, idBase) {
+  const { meses, columnas } = calcularResumenContinentes(filas, continentes);
   if (!columnas.length) return "Todavía no hay continentes con tres jugadas.";
+  const formatoMes = new Intl.DateTimeFormat("es-ES", {
+    month: "short", timeZone: "UTC"
+  });
   const claseContinente = clasesExtremosPerfil(columnas.map(dato => Number(dato.porcentaje.toFixed(1))));
   const grafica = columnas.map(({ continente, porcentaje, jugadas }) => barraEstadisticaPerfil({
     etiqueta: continente,
@@ -16910,6 +17106,7 @@ function mostrarSeccionInicio(seccion) {
     club100: "seccionClub100",
     medallero: "seccionMedallero",
     top50: "seccionTop50",
+    versus: "seccionVersus",
     estadisticasGrupo: "seccionEstadisticasGrupo"
   };
 
@@ -16925,6 +17122,7 @@ const botones = {
   club100: "btnClub100",
   medallero: "btnMedallero",
   top50: "btnTop50",
+  versus: "btnVersus",
   estadisticasGrupo: "btnEstadisticasGrupo"
   };
 
@@ -16959,6 +17157,7 @@ if (
   seccion === "club100" ||
   seccion === "medallero" ||
   seccion === "top50" ||
+  seccion === "versus" ||
   seccion === "estadisticasGrupo"
 ) {
   btnMasRankings.style.background = "var(--button-selected)";
@@ -17309,6 +17508,316 @@ document
     mostrarSeccionInicio("top50");
     await cargarTop50Historico();
   });
+
+const versusSelectores = [
+  document.getElementById("versusJugadorA"),
+  document.getElementById("versusJugadorB")
+];
+const versusEstado = document.getElementById("versusEstado");
+const versusComparacion = document.getElementById("versusComparacion");
+const versusContinentes = ["África", "América", "Asia", "Europa", "Oceanía"];
+const versusNumero = new Intl.NumberFormat("es-ES");
+let versusJugadores = [];
+let versusDatos;
+let versusConsulta = 0;
+
+async function obtenerFilasVersus(crearConsulta) {
+  const filas = [];
+  const tamanoPagina = 1000;
+  for (let desde = 0; ; desde += tamanoPagina) {
+    const { data, error } = await crearConsulta().range(desde, desde + tamanoPagina - 1);
+    if (error) throw error;
+    filas.push(...(data || []));
+    if (!data || data.length < tamanoPagina) return filas;
+  }
+}
+
+async function obtenerDatosVersus() {
+  const hoy = fechaMadridISO();
+  const primerMes = FECHA_INICIO_DISTRIBUCION;
+  const [resultados, mensuales, continentales, rondas, medias] = await Promise.all([
+    obtenerResultadosMedallasDiarias("jugador_id, fecha, final_score, created_at, ronda_1, ronda_2, ronda_3, ronda_4, ronda_5"),
+    obtenerPodiosMedalleroTotal("ranking_mensual"),
+    obtenerFilasVersus(() => supabaseClient.from("ranking_continentes")
+      .select("inicio_mes, continente, jugador_id, posicion, porcentaje, rondas_jugadas, puntos")
+      .gte("inicio_mes", primerMes).lte("inicio_mes", hoy)
+      .order("inicio_mes").order("continente").order("jugador_id")),
+    obtenerFilasVersus(() => supabaseClient.from("rondas_dia")
+      .select("fecha, pais_1, pais_2, pais_3, pais_4, pais_5")
+      .gte("fecha", primerMes).lte("fecha", hoy).order("fecha")),
+    obtenerClasificacionMedias()
+  ]);
+
+  if (medias.error) throw medias.error;
+
+  const partidas = resultados.filter(fila => fila.fecha <= hoy && fila.final_score != null &&
+    fila.final_score !== "" && Number.isFinite(Number(fila.final_score)));
+  return {
+    hoy, partidas, rondas, mensuales, continentales, medias: medias.data,
+    diarias: acumularMedallasDiarias(partidas, hoy)
+  };
+}
+
+function resultadosJugadorVersus(jugador, datos) {
+  const { id } = jugador;
+  const esDelJugador = fila => String(fila.jugador_id) === String(id);
+  const partidas = datos.partidas.filter(esDelJugador);
+  const puntuaciones = partidas.map(fila => Number(fila.final_score));
+  const mediaRegistrada = datos.medias.find(esDelJugador)?.media;
+  const participacion = calcularParticipacionGrupo([jugador], partidas, datos.hoy);
+  const posibles = [...participacion.values()].reduce((suma, mes) => suma + mes.posibles, 0);
+  const meses = calcularMediasMensuales(partidas);
+
+  const diaMs = 86400000;
+  let ultimoDia = NaN;
+  let racha = 0;
+  let mejorRacha = 0;
+  for (const fecha of new Set(partidas.map(fila => fila.fecha))) {
+    const dia = Date.parse(fecha);
+    racha = dia - ultimoDia === diaMs ? racha + 1 : 1;
+    mejorRacha = Math.max(mejorRacha, racha);
+    ultimoDia = dia;
+  }
+  const rachaActual = Date.parse(datos.hoy) - ultimoDia <= diaMs ? racha : 0;
+
+  const diaria = datos.diarias.get(String(id));
+  const diarias = {
+    total: diaria ? [diaria.oro, diaria.plata, diaria.bronce] : [0, 0, 0],
+    provisional: diaria?.provisional || [0, 0, 0]
+  };
+  const mesActual = datos.hoy.slice(0, 7) + "-01";
+  function medallasDePodios(filas) {
+    const total = [0, 0, 0];
+    const provisional = [0, 0, 0];
+    for (const fila of filas) {
+      const posicion = Number(fila.posicion);
+      if (fila.inicio_mes > mesActual || ![1, 2, 3].includes(posicion)) continue;
+      const conteo = fila.inicio_mes === mesActual ? provisional : total;
+      conteo[posicion - 1]++;
+    }
+    return { total, provisional };
+  }
+  const mensuales = medallasDePodios(datos.mensuales.filter(esDelJugador));
+  const filasContinentes = datos.continentales.filter(esDelJugador);
+  const continentales = medallasDePodios(filasContinentes.filter(fila => versusContinentes.includes(fila.continente)));
+  const totalMedallas = {
+    total: diarias.total.map((valor, indice) => valor + mensuales.total[indice] + continentales.total[indice]),
+    provisional: diarias.provisional.map((valor, indice) =>
+      valor + mensuales.provisional[indice] + continentales.provisional[indice])
+  };
+
+  const { columnas } = calcularResumenContinentes(filasContinentes, versusContinentes);
+  const ordenarContinentes = direccion => [...columnas].sort((a, b) =>
+    direccion * (Number(a.porcentaje.toFixed(1)) - Number(b.porcentaje.toFixed(1))) ||
+    b.jugadas - a.jugadas ||
+    a.continente.localeCompare(b.continente, "es")
+  );
+  const { mejoresPaises, peoresPaises } = calcularPaisesPerfil(partidas, datos.rondas);
+  const extremosPais = [mejoresPaises[0], peoresPaises[0]].map(dato => {
+    if (!dato) return null;
+    const { bandera, nombrePais } = descripcionPaisPerfil(dato.pais, versusNombresPaises);
+    return { nombre: bandera + " " + nombrePais, porcentaje: dato.media };
+  });
+  const extremosContinente = [ordenarContinentes(-1)[0], columnas.length > 1 ? ordenarContinentes(1)[0] : null]
+    .map(dato => dato && { nombre: dato.continente, porcentaje: dato.porcentaje });
+
+  return {
+    media: puntuaciones.length ? Math.round(mediaRegistrada ?? puntuaciones.reduce((a, b) => a + b, 0) / puntuaciones.length) : null,
+    record: puntuaciones.reduce((maximo, puntos) => Math.max(maximo ?? puntos, puntos), null),
+    jugadas: partidas.length, posibles,
+    participacion: posibles ? partidas.length * 100 / posibles : null,
+    rachaActual, mejorRacha, diarias, mensuales, continentales, totalMedallas, meses,
+    rondas100: partidas.reduce((suma, partida) =>
+      suma + [1, 2, 3, 4, 5].filter(i => Number(partida["ronda_" + i]) === 100).length, 0),
+    perfectas: puntuaciones.filter(puntos => puntos === 1000).length,
+    extremosPais, extremosContinente
+  };
+}
+
+const versusNombresPaises = new Intl.DisplayNames(["es"], { type: "region" });
+
+function dibujarVersus(jugadores, datos) {
+  const perfiles = jugadores.map(jugador => resultadosJugadorVersus(jugador, datos));
+  const sumar = valores => valores.reduce((total, valor) => total + valor, 0);
+  const decimal = valor => valor == null ? null : Number(valor.toFixed(1));
+  const numero = valor => valor == null ? "—" : versusNumero.format(valor);
+  const porcentaje = valor => valor == null ? "—" : porcentajeTextoPerfil(valor);
+  const extra = valor => valor ? '<small class="versus-provisional">+' + numero(valor) + '</small>' : "";
+  const marca = (valor, rival, contenido) => {
+    return valor != null && rival != null && valor > rival
+      ? '<strong class="versus-ventaja">' + contenido + '</strong>'
+      : contenido;
+  };
+  function fila(nombre, valores, presentar = numero, clase = "") {
+    const celdas = valores.map((valor, indice) =>
+      marca(valor, valores[1 - indice], presentar(valor, indice)));
+    return '<tr class="' + clase + '"><td>' + celdas[0] + '</td><th scope="row">' +
+      nombre + '</th><td>' + celdas[1] + '</td></tr>';
+  }
+  function filaMedallas(nombre, clave, mostrarMetales = false) {
+    const medallas = perfiles.map(perfil => perfil[clave]);
+    const definitivas = medallas.map(dato => sumar(dato.total));
+    const celdas = medallas.map(({ total, provisional }, indice) => {
+      const resumen = marca(definitivas[indice], definitivas[1 - indice], numero(definitivas[indice])) +
+        extra(sumar(provisional));
+      const metales = total.map((valor, i) =>
+        '<span>' + ["🥇", "🥈", "🥉"][i] + ' ' + numero(valor) + extra(provisional[i]) + '</span>'
+      ).join("");
+      return resumen + (mostrarMetales ? '<div class="versus-metales">' + metales + '</div>' : "");
+    });
+    return `<tr class="${mostrarMetales ? "versus-total" : ""}"><td>${celdas[0]}</td>
+      <th scope="row">${nombre}</th><td>${celdas[1]}</td></tr>`;
+  }
+  const rachas = perfiles.map((perfil, i) => ["rachaActual", "mejorRacha"].map(clave =>
+    marca(perfil[clave], perfiles[1 - i][clave], numero(perfil[clave]))
+  ).join(" / "));
+  function filaExtremo(nombre, clave, extremo) {
+    const datos = perfiles.map(perfil => perfil[clave][extremo]);
+    return fila(nombre, datos.map(dato => decimal(dato?.porcentaje)), (valor, i) => valor == null ? "—" :
+      `<span class="versus-extremo">${datos[i].nombre}</span><span class="versus-cifra">${porcentaje(valor)}</span>`);
+  }
+
+  const fechaMes = new Date(datos.hoy.slice(0, 7) + "-01T00:00:00Z");
+  const meses = Array.from({ length: 6 }, (_, i) =>
+    new Date(Date.UTC(fechaMes.getUTCFullYear(), fechaMes.getUTCMonth() - 5 + i, 1))
+  ).filter(mes => mes.toISOString().slice(0, 10) >= FECHA_INICIO_DISTRIBUCION);
+  const formatoMes = new Intl.DateTimeFormat("es-ES", { month: "short", timeZone: "UTC" });
+  const mediasMensuales = perfiles.map(perfil => meses.map(fecha => {
+    const mes = perfil.meses.get(fecha.toISOString().slice(0, 7));
+    return mes ? Math.round(mes.suma / mes.partidas) : null;
+  }));
+
+  versusComparacion.innerHTML = `
+    <table class="versus-tabla" aria-label="Comparación de jugadores">
+      <colgroup><col><col class="versus-metrica"><col></colgroup>
+      <thead class="versus-solo-lector"><tr><th scope="col" data-versus-nombre="0"></th>
+        <th scope="col">Estadística</th><th scope="col" data-versus-nombre="1"></th></tr></thead>
+      <tbody>
+        ${fila("Media histórica", perfiles.map(p => p.media))}
+        ${fila("Récord personal", perfiles.map(p => p.record))}
+        ${fila("Partidas", perfiles.map(p => p.jugadas),
+          (valor, i) => '<span class="versus-cifra">' + numero(valor) + '/' + numero(perfiles[i].posibles) + '</span>')}
+        ${fila("Participación", perfiles.map(p => decimal(p.participacion)), porcentaje)}
+        <tr><td class="versus-cifra">${rachas[0]}</td><th scope="row">Racha <span class="versus-secundario">actual / mejor</span></th><td class="versus-cifra">${rachas[1]}</td></tr>
+      </tbody>
+      <tbody>
+        <tr class="versus-separador"><th colspan="3" scope="rowgroup">Medallas</th></tr>
+        ${filaMedallas("Diarias", "diarias")}
+        ${filaMedallas("Mensuales", "mensuales")}
+        ${filaMedallas("Continentales", "continentales")}
+        ${filaMedallas("Total", "totalMedallas", true)}
+      </tbody>
+      <tbody>
+        ${fila("Rondas de 100", perfiles.map(p => p.rondas100))}
+        ${fila("Partidas perfectas", perfiles.map(p => p.perfectas))}
+      </tbody>
+    </table>
+    <table class="versus-tabla versus-meses">
+      <caption>Media de los últimos 6 meses</caption>
+      <colgroup><col class="versus-alias">${meses.map(() => "<col>").join("")}</colgroup>
+      <thead><tr><th scope="col" aria-label="Jugador"></th>${meses.map(mes =>
+        `<th scope="col">${formatoMes.format(mes).replace(/\.$/, "")}<small>${mes.getUTCFullYear()}</small></th>`
+      ).join("")}</tr></thead>
+      <tbody>${mediasMensuales.map((medias, indice) => `<tr>
+        <th scope="row" data-versus-nombre="${indice}"></th>
+        ${medias.map((valor, i) => "<td>" + marca(valor, mediasMensuales[1 - indice][i], numero(valor)) + "</td>").join("")}
+      </tr>`).join("")}</tbody>
+    </table>
+    <table class="versus-tabla versus-extremos" aria-label="Continentes y países">
+      <colgroup><col><col class="versus-metrica"><col></colgroup>
+      <thead class="versus-solo-lector"><tr><th scope="col" data-versus-nombre="0"></th>
+        <th scope="col">Estadística</th><th scope="col" data-versus-nombre="1"></th></tr></thead>
+      <tbody>
+        ${filaExtremo("Mejor continente", "extremosContinente", 0)}
+        ${filaExtremo("Peor continente", "extremosContinente", 1)}
+        ${filaExtremo("Mejor país", "extremosPais", 0)}
+        ${filaExtremo("Peor país", "extremosPais", 1)}
+      </tbody>
+    </table>
+  `;
+
+  for (const celda of versusComparacion.querySelectorAll("[data-versus-nombre]")) {
+    celda.textContent = jugadores[Number(celda.dataset.versusNombre)].nombreVisible;
+  }
+}
+
+async function actualizarVersus() {
+  const consulta = ++versusConsulta;
+  const ids = versusSelectores.map(selector => selector.value);
+  const jugadores = ids.map(id => versusJugadores.find(jugador => String(jugador.id) === id));
+  for (const [indice, selector] of versusSelectores.entries()) {
+    for (const opcion of selector.options) {
+      opcion.disabled = Boolean(opcion.value && opcion.value === ids[1 - indice]);
+    }
+  }
+
+  versusComparacion.replaceChildren();
+  versusComparacion.setAttribute("aria-busy", "false");
+  versusEstado.textContent = "";
+  if (jugadores.some(jugador => !jugador) || ids[0] === ids[1]) {
+    versusEstado.textContent = "Selecciona dos jugadores para comparar.";
+    return;
+  }
+
+  versusEstado.textContent = "Cargando comparación…";
+  versusComparacion.setAttribute("aria-busy", "true");
+  try {
+    versusDatos ??= obtenerDatosVersus();
+    const datos = await versusDatos;
+    if (consulta !== versusConsulta) return;
+    dibujarVersus(jugadores, datos);
+    versusEstado.textContent = "";
+  } catch (error) {
+    if (consulta !== versusConsulta) return;
+    versusDatos = null;
+    console.error("Error al cargar Versus:", error);
+    versusEstado.textContent = "No se pudo cargar la comparación. Vuelve a abrir Versus para reintentar.";
+  } finally {
+    if (consulta === versusConsulta) versusComparacion.setAttribute("aria-busy", "false");
+  }
+}
+
+async function abrirVersus() {
+  mostrarSeccionInicio("versus");
+  const consulta = ++versusConsulta;
+  const seleccionAnterior = versusSelectores.map(selector => selector.value);
+  versusDatos = null;
+  versusComparacion.replaceChildren();
+  versusComparacion.setAttribute("aria-busy", "false");
+  versusSelectores.forEach(selector => { selector.disabled = true; });
+  versusEstado.textContent = "Cargando jugadores…";
+
+  try {
+    const filas = await obtenerFilasVersus(() => supabaseClient.from("jugadores")
+      .select("id, nombre, alias, fecha_alta, fecha_baja").order("id"));
+    if (consulta !== versusConsulta) return;
+
+    versusJugadores = filas.map(jugador => ({
+      ...jugador, nombreVisible: jugador.alias || jugador.nombre || "Sin alias"
+    })).sort((a, b) => a.nombreVisible.localeCompare(b.nombreVisible, "es", { sensitivity: "base" }));
+    if (versusJugadores.length < 2) {
+      versusEstado.textContent = "Hacen falta al menos dos jugadores para comparar.";
+      return;
+    }
+
+    versusSelectores.forEach((selector, i) => {
+      selector.replaceChildren(new Option(i === 0 ? "Jugador A" : "Jugador B", ""), ...versusJugadores.map(jugador =>
+        new Option(jugador.nombreVisible, String(jugador.id))
+      ));
+      const anterior = seleccionAnterior[i] || (i === 0 ? String(jugadorActual?.id ?? "") : "");
+      if (versusJugadores.some(jugador => String(jugador.id) === anterior)) selector.value = anterior;
+      selector.disabled = false;
+    });
+    await actualizarVersus();
+  } catch (error) {
+    if (consulta !== versusConsulta) return;
+    console.error("Error al cargar jugadores para Versus:", error);
+    versusEstado.textContent = "No se pudieron cargar los jugadores. Vuelve a abrir Versus para reintentar.";
+  }
+}
+
+versusSelectores.forEach(selector => selector.addEventListener("change", actualizarVersus));
+document.getElementById("btnVersus").addEventListener("click", abrirVersus);
 
 let resultadosGrupoActuales = null;
 
