@@ -3598,7 +3598,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 <!-- SELECTOR DIARIO / MENSUAL / CONTINENTES -->
 <div style="
   display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
+  grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.35fr) minmax(0,.75fr);
   gap:6px;
   margin-bottom:14px;
 ">
@@ -3624,7 +3624,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       type="button"
       id="btnMedalleroGeneral"
       style="
-        padding:8px 10px;
+        padding:8px 2px;
         font-size:13px;
         font-weight:600;
         border-radius:8px;
@@ -3640,7 +3640,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       type="button"
       id="btnMedalleroContinentes"
       style="
-        padding:8px 10px;
+        padding:8px 2px;
         font-size:13px;
         font-weight:600;
         border-radius:8px;
@@ -3652,7 +3652,19 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       Continentes
     </button>
 
+    <button type="button" id="btnMedalleroTodasCategorias" style="
+      padding:8px 2px;
+      font-size:13px;
+      font-weight:600;
+      border-radius:8px;
+      border:1px solid var(--button-border);
+      background:var(--button-idle);
+      color:var(--text-strong);
+    ">Total</button>
+
   </div>
+
+  <div id="rankingMedalleroTodasCategorias" class="hidden">Cargando medallero total…</div>
 
   <!-- MEDALLERO DIARIO -->
 <div id="bloqueMedalleroDiario" class="hidden">
@@ -3792,24 +3804,6 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
     <button
       type="button"
-      data-vista-medallero="global"
-      style="
-        min-width:0;
-        padding:5px 4px;
-        border:1px solid var(--button-border);
-        border-radius:5px;
-        background:var(--button-idle);
-        color:var(--text-strong);
-        font-size:11px;
-        font-weight:600;
-        cursor:pointer;
-      "
-    >
-      Total
-    </button>
-
-    <button
-      type="button"
       data-vista-medallero="porContinente"
       style="
         min-width:0;
@@ -3824,6 +3818,24 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       "
     >
       Por continente
+    </button>
+
+    <button
+      type="button"
+      data-vista-medallero="global"
+      style="
+        min-width:0;
+        padding:5px 4px;
+        border:1px solid var(--button-border);
+        border-radius:5px;
+        background:var(--button-idle);
+        color:var(--text-strong);
+        font-size:11px;
+        font-weight:600;
+        cursor:pointer;
+      "
+    >
+      Total
     </button>
 
   </div>
@@ -7408,29 +7420,7 @@ while (true) {
   
   
   // MEDALLERO DIARIO HISTÓRICO
-async function cargarMedalleroDiario() {
-
-  const contenedor =
-    document.getElementById("rankingMedalleroDiario");
-
-  if (!contenedor) return;
-
-  contenedor.textContent = "Cargando medallero diario...";
-
-  const hoy = fechaMadridISO();
-  const fechaInicioMedalleroDiario = "2026-10-01";
-
-  const { data: jugadores, error: errorJugadores } =
-    await supabaseClient
-      .from("jugadores")
-      .select("id, nombre, alias");
-
-  if (errorJugadores) {
-    console.error(errorJugadores);
-    contenedor.textContent = "Error al cargar jugadores.";
-    return;
-  }
-
+async function obtenerResultadosMedallasDiarias() {
   // Recuperar todos los resultados, incluidos los históricos.
   // Se utilizan páginas para evitar el límite de filas de Supabase.
   const resultados = [];
@@ -7442,16 +7432,14 @@ async function cargarMedalleroDiario() {
       await supabaseClient
         .from("resultados")
         .select("jugador_id, fecha, final_score, created_at")
-        .gte("fecha", fechaInicioMedalleroDiario)
+        .gte("fecha", "2026-10-01")
         .order("fecha", { ascending: true })
         .order("created_at", { ascending: true })
         .order("jugador_id", { ascending: true })
         .range(desde, desde + tamanoPagina - 1);
 
     if (error) {
-      console.error(error);
-      contenedor.textContent = "Error al cargar resultados.";
-      return;
+      throw error;
     }
 
     resultados.push(...(data || []));
@@ -7459,13 +7447,10 @@ async function cargarMedalleroDiario() {
     if (!data || data.length < tamanoPagina) break;
   }
 
-  const nombres = new Map(
-    (jugadores || []).map(j => [
-      String(j.id),
-      j.alias || j.nombre
-    ])
-  );
+  return resultados;
+}
 
+function acumularMedallasDiarias(resultados, hoy) {
   const porFecha = new Map();
 
   resultados.forEach(r => {
@@ -7531,6 +7516,49 @@ for (const [fecha, partidas] of porFecha) {
 
   });
 }
+
+  return medallas;
+}
+
+async function cargarMedalleroDiario() {
+
+  const contenedor =
+    document.getElementById("rankingMedalleroDiario");
+
+  if (!contenedor) return;
+
+  contenedor.textContent = "Cargando medallero diario...";
+
+  const hoy = fechaMadridISO();
+
+  const { data: jugadores, error: errorJugadores } =
+    await supabaseClient
+      .from("jugadores")
+      .select("id, nombre, alias");
+
+  if (errorJugadores) {
+    console.error(errorJugadores);
+    contenedor.textContent = "Error al cargar jugadores.";
+    return;
+  }
+
+  let resultados;
+  try {
+    resultados = await obtenerResultadosMedallasDiarias();
+  } catch (error) {
+    console.error(error);
+    contenedor.textContent = "Error al cargar resultados.";
+    return;
+  }
+
+  const nombres = new Map(
+    (jugadores || []).map(j => [
+      String(j.id),
+      j.alias || j.nombre
+    ])
+  );
+
+  const medallas = acumularMedallasDiarias(resultados, hoy);
 
   const clasificacion = [...medallas.values()]
     .sort((a, b) =>
@@ -7862,7 +7890,7 @@ async function cargarMedalleroMensual() {
     year: "numeric",
     timeZone: "UTC"
   });
-  const formatoPuntos = new Intl.NumberFormat("es-ES");
+  const formatoPuntos = new Intl.NumberFormat("es-ES", { useGrouping: "always" });
   const inicioMesActual = fechaMadridISO().slice(0, 7) + "-01";
   const medallas = [
     { posicion: 1, simbolo: "🥇", nombre: "Oro" },
@@ -8037,7 +8065,12 @@ while (true) {
     }
   });
 
-  const clasificacion = Object.values(jugadores)
+  mostrarTablaMedallasAcumuladas(contenedor, Object.values(jugadores),
+    "Número principal: medallas consolidadas. +n: medallas provisionales del mes actual. Las provisionales no cuentan para la clasificación.");
+}
+
+function mostrarTablaMedallasAcumuladas(contenedor, jugadores, nota) {
+  const clasificacion = jugadores
     .sort((a, b) =>
       b.oros - a.oros ||
       b.platas - a.platas ||
@@ -8190,9 +8223,7 @@ while (true) {
       font-size:11px;
       color:var(--text-secondary);
     ">
-      Número principal: medallas consolidadas.
-      +n: medallas provisionales del mes actual.
-      Las provisionales no cuentan para la clasificación.
+      ${nota}
     </div>
   `;
 
@@ -8201,6 +8232,95 @@ while (true) {
 
   
 
+
+async function obtenerPodiosMedalleroTotal(vista) {
+  const podios = [];
+  const tamanoPagina = 1000;
+
+  for (let desde = 0; ; desde += tamanoPagina) {
+    let consulta = supabaseClient.from(vista)
+      .select("inicio_mes, jugador_id, nombre, alias, posicion")
+      .gte("inicio_mes", "2026-10-01")
+      .in("posicion", [1, 2, 3])
+      .order("inicio_mes", { ascending: true })
+      .order("posicion", { ascending: true })
+      .order("jugador_id", { ascending: true });
+
+    if (vista === "ranking_continentes") {
+      consulta = consulta.order("continente", { ascending: true });
+    }
+
+    const { data, error } = await consulta.range(desde, desde + tamanoPagina - 1);
+    if (error) throw error;
+
+    podios.push(...(data || []));
+    if (!data || data.length < tamanoPagina) return podios;
+  }
+}
+
+async function cargarMedalleroTodasCategorias() {
+  const contenedor = document.getElementById("rankingMedalleroTodasCategorias");
+  contenedor.textContent = "Cargando medallero total…";
+
+  try {
+    const hoy = fechaMadridISO();
+    const [resultados, mensuales, continentales, jugadores] = await Promise.all([
+      obtenerResultadosMedallasDiarias(),
+      obtenerPodiosMedalleroTotal("ranking_mensual"),
+      obtenerPodiosMedalleroTotal("ranking_continentes"),
+      supabaseClient.from("jugadores").select("id, nombre, alias")
+    ]);
+    if (jugadores.error) throw jugadores.error;
+
+    const nombres = new Map((jugadores.data || []).map(jugador => [String(jugador.id), jugador]));
+    const medallas = new Map();
+    const obtenerFila = (id, datos = {}) => {
+      const clave = String(id);
+      if (!medallas.has(clave)) {
+        const { nombre, alias } = nombres.get(clave) || datos;
+        medallas.set(clave, {
+          jugador_id: id, nombre, alias,
+          oros: 0, platas: 0, bronces: 0,
+          orosProv: 0, platasProv: 0, broncesProv: 0
+        });
+      }
+      return medallas.get(clave);
+    };
+
+    for (const diaria of acumularMedallasDiarias(resultados, hoy).values()) {
+      if (!(diaria.oro || diaria.plata || diaria.bronce || diaria.provisional.some(Boolean))) continue;
+
+      const fila = obtenerFila(diaria.id);
+      fila.oros = diaria.oro;
+      fila.platas = diaria.plata;
+      fila.bronces = diaria.bronce;
+      [fila.orosProv, fila.platasProv, fila.broncesProv] = diaria.provisional;
+    }
+
+    const inicioMesActual = hoy.slice(0, 7) + "-01";
+    const metales = ["oros", "platas", "bronces"];
+    for (const podios of [mensuales, continentales]) {
+      for (const podio of podios) {
+        const metal = metales[Number(podio.posicion) - 1];
+        if (!metal || podio.inicio_mes > inicioMesActual) continue;
+        const fila = obtenerFila(podio.jugador_id, podio);
+        const campo = podio.inicio_mes === inicioMesActual ? metal + "Prov" : metal;
+        fila[campo]++;
+      }
+    }
+
+    if (!medallas.size) {
+      contenedor.textContent = "Todavía no hay medallas.";
+      return;
+    }
+
+    mostrarTablaMedallasAcumuladas(contenedor, [...medallas.values()],
+      "Número principal: medallas consolidadas. +n: medallas provisionales de hoy o del mes actual. Las provisionales no cuentan para la clasificación.");
+  } catch (error) {
+    console.error("Error cargando el medallero de todas las categorías:", error);
+    contenedor.textContent = "No se pudo cargar el medallero total.";
+  }
+}
 
 async function cargarMedalleroContinentesGlobal() {
 
@@ -10510,108 +10630,8 @@ if (valorDiferenciaTop50) {
 
 
 
-async function cargarMedallasDiariasPerfil(jugadorId) {
-
-  const contenedor =
-    document.getElementById("profileMedallasDiarias");
-
-  if (!contenedor) return;
-
-  contenedor.textContent = "Cargando...";
-
-  const hoy = fechaMadridISO();
-  const fechaInicio = "2026-10-01";
-  const resultados = [];
-  const tamanoPagina = 1000;
-
-  // Cargar los resultados de todos los jugadores.
-  // Son necesarios para determinar los podios diarios.
-  for (let desde = 0; ; desde += tamanoPagina) {
-
-    const { data, error } = await supabaseClient
-      .from("resultados")
-      .select("jugador_id, fecha, final_score, created_at")
-      
-      .gte("fecha", fechaInicio)
-      .order("fecha", { ascending: true })
-      .order("created_at", { ascending: true })
-      .order("jugador_id", { ascending: true })
-      .range(desde, desde + tamanoPagina - 1);
-
-
-    if (error) {
-      console.error("Error medallas diarias del perfil:", error);
-      contenedor.textContent = "No disponible";
-      return;
-    }
-
-    resultados.push(...(data || []));
-
-    if (!data || data.length < tamanoPagina) break;
-  }
-
-  const porFecha = new Map();
-
-  resultados.forEach(resultado => {
-    if (!porFecha.has(resultado.fecha)) {
-      porFecha.set(resultado.fecha, []);
-    }
-
-    porFecha.get(resultado.fecha).push(resultado);
-  });
-
-  const medallas = [0, 0, 0];
-  const provisionales = [0, 0, 0];
-
-  
-for (const [fecha, partidas] of porFecha) {
-
-  // Ordenar únicamente por puntuación
-  partidas.sort((a, b) =>
-    Number(b.final_score) - Number(a.final_score)
-  );
-
-  let posicionActual = 0;
-  let puntuacionAnterior = null;
-
-  partidas.forEach((resultado, indice) => {
-
-    const puntuacion = Number(resultado.final_score);
-
-    // Las partidas empatadas comparten posición
-    if (
-      indice === 0 ||
-      puntuacion !== puntuacionAnterior
-    ) {
-      posicionActual = indice + 1;
-    }
-
-    puntuacionAnterior = puntuacion;
-
-    // Solo cuentan las posiciones con medalla
-    if (posicionActual > 3) return;
-
-    // Contabilizar únicamente las medallas
-    // del jugador cuyo perfil estamos viendo
-    if (
-      String(resultado.jugador_id) !== String(jugadorId)
-    ) {
-      return;
-    }
-
-    const indiceMedalla = posicionActual - 1;
-
-    if (fecha === hoy) {
-      provisionales[indiceMedalla]++;
-    } else if (fecha < hoy) {
-      medallas[indiceMedalla]++;
-    }
-
-  });
-}
-
-
-  const mostrar = (numero, provisional, negrita = false) => `
+function mostrarMedallasPerfil(numero, provisional, negrita = false) {
+  return `
     <span style="
       display:inline-block;
       position:relative;
@@ -10636,6 +10656,30 @@ for (const [fecha, partidas] of porFecha) {
       ` : ""}
     </span>
   `;
+}
+
+async function cargarMedallasDiariasPerfil(jugadorId) {
+
+  const contenedor =
+    document.getElementById("profileMedallasDiarias");
+
+  if (!contenedor) return;
+
+  contenedor.textContent = "Cargando...";
+
+  const hoy = fechaMadridISO();
+  let resultados;
+  try {
+    resultados = await obtenerResultadosMedallasDiarias();
+  } catch (error) {
+    console.error("Error medallas diarias del perfil:", error);
+    contenedor.textContent = "No disponible";
+    return;
+  }
+
+  const jugador = acumularMedallasDiarias(resultados, hoy).get(String(jugadorId));
+  const medallas = jugador ? [jugador.oro, jugador.plata, jugador.bronce] : [0, 0, 0];
+  const provisionales = jugador?.provisional || [0, 0, 0];
 
   const total = medallas.reduce((a, b) => a + b, 0);
   const totalProv = provisionales.reduce((a, b) => a + b, 0);
@@ -10654,19 +10698,17 @@ for (const [fecha, partidas] of porFecha) {
 
       ${medallas.map((numero, i) => `
         <div style="text-align:center;">
-          ${mostrar(numero, provisionales[i])}
+          ${mostrarMedallasPerfil(numero, provisionales[i])}
         </div>
       `).join("")}
 
       <div style="text-align:center;">
-        ${mostrar(total, totalProv, true)}
+        ${mostrarMedallasPerfil(total, totalProv, true)}
       </div>
     </div>
   `;
+  return { medallas, provisionales };
 }
-
-  
-  
 
 async function cargarMedallasGeneralesPerfil(jugadorId) {
 
@@ -10777,9 +10819,8 @@ while (true) {
       </div>
     </div>
   `;
+  return { medallas, provisionales };
 }
-
-
 
 async function cargarMedallasContinentesPerfil(jugadorId) {
 
@@ -10949,8 +10990,35 @@ async function cargarMedallasContinentesPerfil(jugadorId) {
   html += `</div>`;
 
   contenedor.innerHTML = html;
+  return { medallas: totales, provisionales: totalesProv };
 }
 
+async function cargarMedallasPerfil(jugadorId) {
+  const resumen = document.getElementById("profileMedallasTotal");
+  const categorias = await Promise.all([
+    cargarMedallasDiariasPerfil(jugadorId),
+    cargarMedallasGeneralesPerfil(jugadorId),
+    cargarMedallasContinentesPerfil(jugadorId)
+  ]);
+
+  if (categorias.some(categoria => !categoria)) {
+    resumen.textContent = "Total no disponible";
+    return;
+  }
+
+  const medallas = [0, 1, 2].map(indice => categorias.reduce((suma, categoria) => suma + categoria.medallas[indice], 0));
+  const provisionales = [0, 1, 2].map(indice => categorias.reduce((suma, categoria) => suma + categoria.provisionales[indice], 0));
+  const total = medallas.reduce((suma, numero) => suma + numero, 0);
+  const totalProv = provisionales.reduce((suma, numero) => suma + numero, 0);
+
+  const totalesProvisionales = [...provisionales, totalProv];
+  resumen.innerHTML = `
+    <strong style="text-align:left;">Total</strong>
+    ${[...medallas, total].map((numero, indice) => `
+      <div>${mostrarMedallasPerfil(numero, totalesProvisionales[indice], true)}</div>
+    `).join("")}
+  `;
+}
 
 function botonFilasExtraPerfil(idTabla) {
   return `<button type="button" class="ranking-lista-toggle" aria-controls="${idTabla}" aria-expanded="false">Más</button>`;
@@ -13839,6 +13907,18 @@ ${tarjetaMediaMensualPerfil(resultados)}
     Pendiente de cargar
   </div>
 
+  <div id="profileMedallasTotal" aria-live="polite" style="
+    display:grid;
+    grid-template-columns:minmax(0,1fr) repeat(4,43px);
+    gap:2px;
+    align-items:center;
+    padding-top:6px;
+    border-top:1px solid var(--control-border);
+    margin-top:6px;
+    font-size:12px;
+    text-align:center;
+  ">Cargando total…</div>
+
 </div>
 
 
@@ -14200,9 +14280,7 @@ profileView.classList.remove("hidden");
 
   
   window.scrollTo(0, 0);
-  cargarMedallasDiariasPerfil(jugadorId);
-  cargarMedallasGeneralesPerfil(jugadorId);
-  cargarMedallasContinentesPerfil(jugadorId);
+  cargarMedallasPerfil(jugadorId);
   mostrarTop10(top10, rondasPorFecha);
   cargarPaisesPerfil(resultados, rondasPorFecha);
   mostrarHistorialPartidas(jugadorId, resultados, rondasPorFecha);
@@ -16990,6 +17068,9 @@ document
   .getElementById("btnMedallero")
   .addEventListener("click", async () => {
     mostrarSeccionInicio("medallero");
+    if (!document.getElementById("rankingMedalleroTodasCategorias").classList.contains("hidden")) {
+      await cargarMedalleroTodasCategorias();
+    }
     await cargarMedalleroMensual();
     await cargarMedalleroGlobal();
     await cargarMedalleroContinentesMensual();
@@ -17127,6 +17208,10 @@ const vistasMedalleros = [
   {
     boton: "btnMedalleroContinentes",
     bloque: "bloqueMedalleroContinentes"
+  },
+  {
+    boton: "btnMedalleroTodasCategorias",
+    bloque: "rankingMedalleroTodasCategorias"
   }
 ];
 
@@ -17169,6 +17254,10 @@ vistasMedalleros.forEach(vista => {
 
       if (vista.boton === "btnMedalleroDiario") {
         await cargarMedalleroDiario();
+      }
+
+      if (vista.boton === "btnMedalleroTodasCategorias") {
+        await cargarMedalleroTodasCategorias();
       }
 
     });
