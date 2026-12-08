@@ -4048,7 +4048,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 <div class="card hidden" id="seccionMejoresMarcas">
 
   <h2 class="home-section-title titulo-con-diferencia-debajo">
-    <span>🏅 Mejores marcas individuales</span>
+    <span>🏅 Récords personales</span>
   </h2>
   <div class="indicador-diferencia diferencia-debajo">
       <span aria-hidden="true">↕️</span>
@@ -17661,8 +17661,9 @@ function dibujarVersus(jugadores, datos) {
     return `<tr class="${mostrarMetales ? "versus-total" : ""}"><td>${celdas[0]}</td>
       <th scope="row">${nombre}</th><td>${celdas[1]}</td></tr>`;
   }
+  const proporcionRacha = (perfil, clave) => perfil.posibles ? perfil[clave] / perfil.posibles : null;
   const rachas = perfiles.map((perfil, i) => ["rachaActual", "mejorRacha"].map(clave =>
-    marca(perfil[clave], perfiles[1 - i][clave], numero(perfil[clave]))
+    marca(proporcionRacha(perfil, clave), proporcionRacha(perfiles[1 - i], clave), numero(perfil[clave]))
   ).join(" / "));
   function filaExtremo(nombre, clave, extremo) {
     const datos = perfiles.map(perfil => perfil[clave][extremo]);
