@@ -10964,7 +10964,7 @@ async function cargarMedallasContinentesPerfil(jugadorId) {
   html += `
     <div style="
       grid-column:1 / -1;
-      border-top:1px solid var(--field-border);
+      border-top:0.5px solid var(--divider-soft);
       height:0;
       margin-top:3px;
     "></div>
@@ -13912,10 +13912,13 @@ ${tarjetaMediaMensualPerfil(resultados)}
     grid-template-columns:minmax(0,1fr) repeat(4,43px);
     gap:2px;
     align-items:center;
-    padding-top:6px;
-    border-top:1px solid var(--control-border);
+    padding:7px 0;
+    border-top:2px solid var(--control-border);
+    border-radius:0 0 6px 6px;
     margin-top:6px;
-    font-size:12px;
+    background:var(--highlight);
+    color:var(--text-strong);
+    font-size:13px;
     text-align:center;
   ">Cargando total…</div>
 
