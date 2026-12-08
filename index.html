@@ -5463,6 +5463,8 @@ if (
       return;
     }
 
+    const puntuacion = Number(resultadoPendiente.score);
+
     // Consultar la mejor puntuación anterior del jugador
     const {
       data: mejorAnterior,
@@ -5479,8 +5481,7 @@ if (
     const esNuevoRecord =
       !errorRecord &&
       mejorAnterior !== null &&
-      Number(resultadoPendiente.score) >
-        Number(mejorAnterior.final_score);
+      puntuacion > Number(mejorAnterior.final_score);
   
     const { error } =
       await supabaseClient
@@ -5544,21 +5545,19 @@ if (resultadoPendiente.tieneBanderas) {
       "success"
     );
 
-if (Number(resultadoPendiente.score) === 1000) {
+    const nombreJugador = jugadorActual.alias || jugadorActual.nombre;
+    const esDobleRecord = esNuevoRecord &&
+      await comprobarRecordAbsoluto(jugadorActual.id, puntuacion);
 
-  celebrar1000Puntos(
-    jugadorActual.alias || jugadorActual.nombre
-  );
+    if (esDobleRecord) {
+      celebrarRecordPersonal(nombreJugador, puntuacion, { dobleRecord: true });
+    } else if (puntuacion === 1000) {
+      celebrar1000Puntos(nombreJugador);
+    } else if (esNuevoRecord) {
+      celebrarRecordPersonal(nombreJugador, puntuacion);
+    }
 
-} else if (esNuevoRecord) {
 
-  celebrarRecordPersonal(
-    jugadorActual.alias || jugadorActual.nombre,
-    resultadoPendiente.score
-  );
-
-}
-    
     await cargarRankingHoy();
     await cargarRankingMensual();
     await cargarRankingRachas();
@@ -6359,7 +6358,20 @@ for (let i = 0; i < 500; i++) {
 
 
 
-function celebrarRecordPersonal(nombreJugador, puntuacion) {
+async function comprobarRecordAbsoluto(jugadorId, puntuacion) {
+  // El récord personal ya descarta que exista una mejor marca del mismo jugador.
+  const { data, error } = await supabaseClient
+    .from("resultados")
+    .select("final_score")
+    .neq("jugador_id", jugadorId)
+    .gte("final_score", puntuacion)
+    .limit(1)
+    .maybeSingle();
+
+  return !error && data === null;
+}
+
+function celebrarRecordPersonal(nombreJugador, puntuacion, { dobleRecord = false } = {}) {
 
   const anterior = document.getElementById("celebracionRecord");
   if (anterior) anterior.remove();
@@ -6391,36 +6403,65 @@ function celebrarRecordPersonal(nombreJugador, puntuacion) {
     font-size:18px;
     font-weight:bold;
     box-shadow:0 5px 25px rgba(0,0,0,0.25);
+    ${dobleRecord ? "width:max-content;overflow-wrap:anywhere;" : ""}
     max-width:90%;
     box-sizing:border-box;
     z-index:2;
   `;
 
   const titulo = document.createElement("div");
-  titulo.textContent = "🏆  ¡NUEVO RÉCORD PERSONAL!";
+  titulo.textContent = dobleRecord ? "🏆 ¡DOBLE RÉCORD!" : "🏆  ¡NUEVO RÉCORD PERSONAL!";
 
   const detalle = document.createElement("div");
-  detalle.textContent = `${nombreJugador} · ${puntuacion} PUNTOS`;
+  const perfecta = Number(puntuacion) === 1000;
+  detalle.textContent = dobleRecord
+    ? `${perfecta ? "1.000" : puntuacion} puntos`
+    : `${nombreJugador} · ${puntuacion} PUNTOS`;
 
   detalle.style.cssText = `
-    font-size:14px;
+    font-size:${dobleRecord ? 26 : 14}px;
     color:white;
     margin-top:6px;
   `;
 
   mensaje.append(titulo, detalle);
+  if (dobleRecord) {
+    mensaje.setAttribute("role", "status");
+
+    const logros = document.createElement("div");
+    logros.textContent = "Récord personal · Récord absoluto de MapTaos";
+    logros.style.cssText = "font-size:13px;margin-top:6px;";
+
+    const alias = document.createElement("div");
+    alias.textContent = nombreJugador;
+    alias.style.cssText = "font-size:14px;color:white;margin-top:6px;";
+    mensaje.append(logros, alias);
+
+    if (perfecta) {
+      const partida = document.createElement("div");
+      partida.textContent = "⭐ Partida perfecta";
+      partida.style.cssText = "font-size:13px;margin-top:8px;";
+      mensaje.append(partida);
+    }
+  }
   capa.appendChild(mensaje);
 
   document.body.appendChild(capa);
 
   const formas = ["✦", "★", "●", "◆", "■", "✧"];
-  const colores = ["#b45309", "#7e22ce", "#be185d", "#1d4ed8"];
+  const colores = dobleRecord
+    ? ["#facc15", "#d97706", "#67e8f9", "#0891b2"]
+    : ["#b45309", "#7e22ce", "#be185d", "#1d4ed8"];
+  const cantidad = dobleRecord
+    ? (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 100)
+    : 300;
+  const duracion = dobleRecord ? 2200 : 6000;
 
   const ancho = window.innerWidth;
   const alto = window.innerHeight;
 
   // Confeti lanzado desde abajo en tres oleadas
-  for (let i = 0; i < 300; i++) {
+  for (let i = 0; i < cantidad; i++) {
 
     const estrella = document.createElement("span");
 
@@ -6473,7 +6514,7 @@ function celebrarRecordPersonal(nombreJugador, puntuacion) {
       }
     
     ], {
-      duration:6000 + Math.random() * 1500,
+      duration:duracion + Math.random() * 1500,
       delay:(i % 3) * 450 + Math.random() * 250,
       easing:"linear",
       fill:"forwards"
@@ -6481,7 +6522,7 @@ function celebrarRecordPersonal(nombreJugador, puntuacion) {
 
   }
 
-  setTimeout(() => capa.remove(), 10000);
+  setTimeout(() => capa.remove(), dobleRecord ? 5500 : 10000);
 }
 
 
