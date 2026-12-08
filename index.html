@@ -6452,16 +6452,12 @@ function celebrarRecordPersonal(nombreJugador, puntuacion, { dobleRecord = false
   const colores = dobleRecord
     ? ["#facc15", "#d97706", "#67e8f9", "#0891b2"]
     : ["#b45309", "#7e22ce", "#be185d", "#1d4ed8"];
-  const cantidad = dobleRecord
-    ? (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 100)
-    : 300;
-  const duracion = dobleRecord ? 2200 : 6000;
 
   const ancho = window.innerWidth;
   const alto = window.innerHeight;
 
   // Confeti lanzado desde abajo en tres oleadas
-  for (let i = 0; i < cantidad; i++) {
+  for (let i = 0; i < 300; i++) {
 
     const estrella = document.createElement("span");
 
@@ -6514,7 +6510,7 @@ function celebrarRecordPersonal(nombreJugador, puntuacion, { dobleRecord = false
       }
     
     ], {
-      duration:duracion + Math.random() * 1500,
+      duration:6000 + Math.random() * 1500,
       delay:(i % 3) * 450 + Math.random() * 250,
       easing:"linear",
       fill:"forwards"
@@ -6522,7 +6518,7 @@ function celebrarRecordPersonal(nombreJugador, puntuacion, { dobleRecord = false
 
   }
 
-  setTimeout(() => capa.remove(), dobleRecord ? 5500 : 10000);
+  setTimeout(() => capa.remove(), 10000);
 }
 
 
