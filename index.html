@@ -1432,14 +1432,6 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       font-weight: 400;
     }
 
-    .versus-provisional {
-      margin-left: 2px;
-      color: var(--text-muted);
-      font-size: 9px;
-      font-weight: 400;
-      white-space: nowrap;
-    }
-
     .versus-metales {
       display: flex;
       flex-wrap: wrap;
@@ -1460,9 +1452,19 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       font-weight: 700;
     }
 
-    .versus-meses,
+    .versus-meses-scroll,
     .versus-extremos {
       margin-top: 12px;
+    }
+
+    .versus-meses-scroll {
+      max-width: 100%;
+      overflow-x: auto;
+    }
+
+    .versus-meses-scroll:focus-visible {
+      outline: 2px solid var(--text-link);
+      outline-offset: 2px;
     }
 
     .versus-meses caption {
@@ -1488,6 +1490,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
     .versus-extremos {
       border-top: 1px solid var(--button-border);
+      font-size: 11px;
     }
 
     .versus-extremo {
@@ -3121,6 +3124,10 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       class="hidden"
     >
 
+    <button type="button" id="btnVersus">
+      ⚔️ Versus
+    </button>
+
     <button type="button" id="btnMedallero">
       🏅 Medalleros
     </button>
@@ -3150,15 +3157,11 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     </button>
 
     <button type="button" id="btnMejoresMarcas">
-      🏅 Marcas
+      🏅 Récords personales
     </button>
 
     <button type="button" id="btnRachas">
       🔥 Rachas
-    </button>
-
-    <button type="button" id="btnVersus">
-      ⚔️ Versus
     </button>
 
   </div> 
@@ -17581,30 +17584,21 @@ function resultadosJugadorVersus(jugador, datos) {
   const rachaActual = Date.parse(datos.hoy) - ultimoDia <= diaMs ? racha : 0;
 
   const diaria = datos.diarias.get(String(id));
-  const diarias = {
-    total: diaria ? [diaria.oro, diaria.plata, diaria.bronce] : [0, 0, 0],
-    provisional: diaria?.provisional || [0, 0, 0]
-  };
+  const diarias = diaria ? [diaria.oro, diaria.plata, diaria.bronce] : [0, 0, 0];
   const mesActual = datos.hoy.slice(0, 7) + "-01";
   function medallasDePodios(filas) {
     const total = [0, 0, 0];
-    const provisional = [0, 0, 0];
     for (const fila of filas) {
       const posicion = Number(fila.posicion);
-      if (fila.inicio_mes > mesActual || ![1, 2, 3].includes(posicion)) continue;
-      const conteo = fila.inicio_mes === mesActual ? provisional : total;
-      conteo[posicion - 1]++;
+      if (fila.inicio_mes >= mesActual || ![1, 2, 3].includes(posicion)) continue;
+      total[posicion - 1]++;
     }
-    return { total, provisional };
+    return total;
   }
   const mensuales = medallasDePodios(datos.mensuales.filter(esDelJugador));
   const filasContinentes = datos.continentales.filter(esDelJugador);
   const continentales = medallasDePodios(filasContinentes.filter(fila => versusContinentes.includes(fila.continente)));
-  const totalMedallas = {
-    total: diarias.total.map((valor, indice) => valor + mensuales.total[indice] + continentales.total[indice]),
-    provisional: diarias.provisional.map((valor, indice) =>
-      valor + mensuales.provisional[indice] + continentales.provisional[indice])
-  };
+  const totalMedallas = diarias.map((valor, indice) => valor + mensuales[indice] + continentales[indice]);
 
   const { columnas } = calcularResumenContinentes(filasContinentes, versusContinentes);
   const ordenarContinentes = direccion => [...columnas].sort((a, b) =>
@@ -17642,7 +17636,6 @@ function dibujarVersus(jugadores, datos) {
   const decimal = valor => valor == null ? null : Number(valor.toFixed(1));
   const numero = valor => valor == null ? "—" : versusNumero.format(valor);
   const porcentaje = valor => valor == null ? "—" : porcentajeTextoPerfil(valor);
-  const extra = valor => valor ? '<small class="versus-provisional">+' + numero(valor) + '</small>' : "";
   const marca = (valor, rival, contenido) => {
     return valor != null && rival != null && valor > rival
       ? '<strong class="versus-ventaja">' + contenido + '</strong>'
@@ -17656,14 +17649,14 @@ function dibujarVersus(jugadores, datos) {
   }
   function filaMedallas(nombre, clave, mostrarMetales = false) {
     const medallas = perfiles.map(perfil => perfil[clave]);
-    const definitivas = medallas.map(dato => sumar(dato.total));
-    const celdas = medallas.map(({ total, provisional }, indice) => {
-      const resumen = marca(definitivas[indice], definitivas[1 - indice], numero(definitivas[indice])) +
-        extra(sumar(provisional));
-      const metales = total.map((valor, i) =>
-        '<span>' + ["🥇", "🥈", "🥉"][i] + ' ' + numero(valor) + extra(provisional[i]) + '</span>'
+    const totales = medallas.map(sumar);
+    const celdas = medallas.map((metales, indice) => {
+      const resumen = marca(totales[indice], totales[1 - indice], numero(totales[indice]));
+      if (!mostrarMetales) return resumen;
+      const desglose = metales.map((valor, i) =>
+        '<span>' + ["🥇", "🥈", "🥉"][i] + ' ' + numero(valor) + '</span>'
       ).join("");
-      return resumen + (mostrarMetales ? '<div class="versus-metales">' + metales + '</div>' : "");
+      return resumen + '<div class="versus-metales">' + desglose + '</div>';
     });
     return `<tr class="${mostrarMetales ? "versus-total" : ""}"><td>${celdas[0]}</td>
       <th scope="row">${nombre}</th><td>${celdas[1]}</td></tr>`;
@@ -17695,8 +17688,8 @@ function dibujarVersus(jugadores, datos) {
       <tbody>
         ${fila("Media histórica", perfiles.map(p => p.media))}
         ${fila("Récord personal", perfiles.map(p => p.record))}
-        ${fila("Partidas", perfiles.map(p => p.jugadas),
-          (valor, i) => '<span class="versus-cifra">' + numero(valor) + '/' + numero(perfiles[i].posibles) + '</span>')}
+        ${fila("Partidas", perfiles.map(p => p.participacion),
+          (_, i) => '<span class="versus-cifra">' + numero(perfiles[i].jugadas) + '/' + numero(perfiles[i].posibles) + '</span>')}
         ${fila("Participación", perfiles.map(p => decimal(p.participacion)), porcentaje)}
         <tr><td class="versus-cifra">${rachas[0]}</td><th scope="row">Racha <span class="versus-secundario">actual / mejor</span></th><td class="versus-cifra">${rachas[1]}</td></tr>
       </tbody>
@@ -17712,17 +17705,19 @@ function dibujarVersus(jugadores, datos) {
         ${fila("Partidas perfectas", perfiles.map(p => p.perfectas))}
       </tbody>
     </table>
-    <table class="versus-tabla versus-meses">
-      <caption>Media de los últimos 6 meses</caption>
-      <colgroup><col class="versus-alias">${meses.map(() => "<col>").join("")}</colgroup>
-      <thead><tr><th scope="col" aria-label="Jugador"></th>${meses.map(mes =>
-        `<th scope="col">${formatoMes.format(mes).replace(/\.$/, "")}<small>${mes.getUTCFullYear()}</small></th>`
-      ).join("")}</tr></thead>
-      <tbody>${mediasMensuales.map((medias, indice) => `<tr>
-        <th scope="row" data-versus-nombre="${indice}"></th>
-        ${medias.map((valor, i) => "<td>" + marca(valor, mediasMensuales[1 - indice][i], numero(valor)) + "</td>").join("")}
-      </tr>`).join("")}</tbody>
-    </table>
+    <div class="versus-meses-scroll" role="region" aria-labelledby="versusMesesTitulo" tabindex="0">
+      <table class="versus-tabla versus-meses" style="min-width:${88 + meses.length * 38}px;">
+        <caption id="versusMesesTitulo">Media de los últimos 6 meses</caption>
+        <colgroup><col class="versus-alias">${meses.map(() => "<col>").join("")}</colgroup>
+        <thead><tr><th scope="col" aria-label="Jugador"></th>${meses.map(mes =>
+          `<th scope="col">${formatoMes.format(mes).replace(/\.$/, "")}<small>${mes.getUTCFullYear()}</small></th>`
+        ).join("")}</tr></thead>
+        <tbody>${mediasMensuales.map((medias, indice) => `<tr>
+          <th scope="row" data-versus-nombre="${indice}"></th>
+          ${medias.map((valor, i) => "<td>" + marca(valor, mediasMensuales[1 - indice][i], numero(valor)) + "</td>").join("")}
+        </tr>`).join("")}</tbody>
+      </table>
+    </div>
     <table class="versus-tabla versus-extremos" aria-label="Continentes y países">
       <colgroup><col><col class="versus-metrica"><col></colgroup>
       <thead class="versus-solo-lector"><tr><th scope="col" data-versus-nombre="0"></th>
