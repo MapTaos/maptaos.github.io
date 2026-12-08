@@ -1394,7 +1394,6 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     .versus-tabla th,
     .versus-tabla td {
       padding: 5px 2px;
-      border-bottom: 1px solid var(--divider);
       text-align: center;
       overflow-wrap: anywhere;
     }
@@ -1408,14 +1407,23 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       width: 36%;
     }
 
-    .versus-tabla .versus-separador th {
+    .versus-medallas,
+    .versus-meses caption {
       border-top: 1px solid var(--button-border);
+    }
+
+    .versus-medallas,
+    .versus-meses,
+    .versus-extremos {
+      border-bottom: 1px solid var(--button-border);
+    }
+
+    .versus-medallas th[scope="rowgroup"] {
       background: var(--panel);
       font-weight: 700;
     }
 
     .versus-total {
-      border-top: 1px solid var(--button-border);
       background: var(--surface-subtle);
     }
 
@@ -1452,12 +1460,8 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       font-weight: 700;
     }
 
-    .versus-meses-scroll,
-    .versus-extremos {
-      margin-top: 12px;
-    }
-
     .versus-meses-scroll {
+      margin-top: 12px;
       max-width: 100%;
       overflow-x: auto;
     }
@@ -1489,7 +1493,6 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     }
 
     .versus-extremos {
-      border-top: 1px solid var(--button-border);
       font-size: 11px;
     }
 
@@ -17855,8 +17858,8 @@ function dibujarVersus(jugadores, datos) {
         ${fila("Participación", perfiles.map(p => decimal(p.participacion)), porcentaje)}
         <tr><td class="versus-cifra">${rachas[0]}</td><th scope="row">Racha <span class="versus-secundario">actual / mejor</span></th><td class="versus-cifra">${rachas[1]}</td></tr>
       </tbody>
-      <tbody>
-        <tr class="versus-separador"><th colspan="3" scope="rowgroup">Medallas</th></tr>
+      <tbody class="versus-medallas">
+        <tr><th colspan="3" scope="rowgroup">Medallas</th></tr>
         ${filaMedallas("Diarias", "diarias")}
         ${filaMedallas("Mensuales", "mensuales")}
         ${filaMedallas("Continentales", "continentales")}
