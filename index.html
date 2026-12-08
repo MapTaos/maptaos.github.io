@@ -1797,6 +1797,25 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     >
       👥 Listado de jugadores ›
     </button>
+
+    <button
+      type="button"
+      id="btnMenuAdminPendientesHoy"
+      style="
+        width:100%;
+        padding:13px 12px;
+        background:var(--gold-surface);
+        color:var(--text-warm);
+        border:2px solid #f59e0b;
+        border-radius:10px;
+        font-size:14px;
+        font-weight:600;
+        text-align:left;
+        cursor:pointer;
+      "
+    >
+      📋 Pendientes de jugar hoy ›
+    </button>
   </div>
 </div>
 
@@ -1855,7 +1874,55 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
     
     
-    <!-- PANEL ADMINISTRACIÓN DE JUGADORES -->
+    <div
+  id="adminPendientesHoy"
+  class="card hidden"
+  style="
+    background:var(--gold-surface-strong);
+    border:2px solid #f59e0b;
+    border-radius:12px;
+    padding:14px;
+  "
+>
+  <div style="
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+    margin-bottom:12px;
+  ">
+    <h2
+      class="home-section-title"
+      style="margin:0;font-size:16px;"
+    >
+      📋 Pendientes de jugar hoy
+    </h2>
+
+    <button
+      type="button"
+      id="btnCerrarAdminPendientesHoy"
+      style="
+        padding:5px 8px;
+        font-size:11px;
+        width:auto;
+        background:var(--surface-short);
+        color:var(--text-soft);
+        border:1px solid var(--line-strong);
+        border-radius:6px;
+        cursor:pointer;
+      "
+    >
+      Cerrar
+    </button>
+  </div>
+
+  <p id="estadoAdminPendientesHoy" role="status" style="font-size:13px;margin:0;"></p>
+  <ul id="listaAdminPendientesHoy" hidden
+      style="margin:8px 0 0;padding-left:22px;font-size:13px;line-height:1.55;overflow-wrap:anywhere;">
+  </ul>
+</div>
+
+<!-- PANEL ADMINISTRACIÓN DE JUGADORES -->
 
 <div id="adminJugadores" class="card hidden"
      style="
@@ -15972,6 +16039,7 @@ const panelesAdmin = {
   avisos: adminAvisos,
   paises: adminPaises,
   jugadores: adminJugadores,
+  pendientesHoy: document.getElementById("adminPendientesHoy"),
   noReconocidos: adminNoReconocidos
 };
 let vistaAdminVisible = null;
@@ -15988,6 +16056,7 @@ function mostrarVistaAdmin(vista) {
 
   if (vistaAdminVisible === vistaAnterior) return;
   if (vistaAdminVisible === "jugadores") cargarAdminJugadores();
+  if (vistaAdminVisible === "pendientesHoy") cargarAdminPendientesHoy();
   if (vistaAdminVisible === "noReconocidos") cargarPaisesNoReconocidos();
 }
 
@@ -16020,6 +16089,8 @@ document.getElementById("btnMenuAdminPaises")
   .addEventListener("click", () => abrirVistaAdmin("paises"));
 document.getElementById("btnMenuAdminJugadores")
   .addEventListener("click", () => abrirVistaAdmin("jugadores"));
+document.getElementById("btnMenuAdminPendientesHoy")
+  .addEventListener("click", () => abrirVistaAdmin("pendientesHoy"));
 document.getElementById("btnMenuAdminNoReconocidos")
   .addEventListener("click", () => abrirVistaAdmin("noReconocidos"));
 
@@ -16028,6 +16099,7 @@ for (const id of [
   "btnCerrarAdminPaises",
   "btnCerrarAdminPaisesSuperior",
   "btnCerrarAdminJugadores",
+  "btnCerrarAdminPendientesHoy",
   "btnCerrarAdminNoReconocidos"
 ]) {
   document.getElementById(id).addEventListener("click", cerrarVistaAdmin);
@@ -16743,6 +16815,58 @@ btnCerrarAvisoGeneral.addEventListener("click", async () => {
 });
 
 
+
+let consultaAdminPendientesHoy = 0;
+
+async function cargarAdminPendientesHoy() {
+  if (!jugadorActual?.es_admin) return;
+
+  const consulta = ++consultaAdminPendientesHoy;
+  const estado = document.getElementById("estadoAdminPendientesHoy");
+  const lista = document.getElementById("listaAdminPendientesHoy");
+  const hoy = fechaMadridISO();
+
+  estado.textContent = "Consultando las partidas de hoy…";
+  lista.hidden = true;
+  lista.replaceChildren();
+
+  try {
+    const [jugadores, resultados] = await Promise.all([
+      obtenerFilasPaginadas(() => supabaseClient.from("jugadores")
+        .select("id, alias, nombre, fecha_alta, fecha_baja")
+        .eq("activo", true).order("id")),
+      obtenerFilasPaginadas(() => supabaseClient.from("resultados")
+        .select("jugador_id").eq("fecha", hoy).order("jugador_id"))
+    ]);
+    if (consulta !== consultaAdminPendientesHoy || vistaAdminVisible !== "pendientesHoy") return;
+
+    const hanJugado = new Set(resultados.map(resultado => String(resultado.jugador_id)));
+    const pendientes = jugadores.filter(jugador =>
+      (!jugador.fecha_alta || jugador.fecha_alta <= hoy) &&
+      (!jugador.fecha_baja || jugador.fecha_baja > hoy) &&
+      !hanJugado.has(String(jugador.id))
+    ).map(jugador => jugador.alias || jugador.nombre || "Sin alias")
+      .sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base" }));
+
+    if (!pendientes.length) {
+      estado.textContent = "No hay jugadores pendientes de jugar hoy.";
+      return;
+    }
+
+    estado.textContent = pendientes.length === 1
+      ? "1 jugador pendiente" : `${pendientes.length} jugadores pendientes`;
+    for (const nombre of pendientes) {
+      const item = document.createElement("li");
+      item.textContent = nombre;
+      lista.append(item);
+    }
+    lista.hidden = false;
+  } catch (error) {
+    if (consulta !== consultaAdminPendientesHoy || vistaAdminVisible !== "pendientesHoy") return;
+    console.error("Error al consultar jugadores pendientes de hoy:", error);
+    estado.textContent = "No se pudo cargar la lista. Vuelve a abrirla para reintentar.";
+  }
+}
 
 async function cargarAdminJugadores() {
   const contenedor = document.getElementById("listadoAdminJugadores");
@@ -17561,7 +17685,7 @@ let versusJugadores = [];
 let versusDatos;
 let versusConsulta = 0;
 
-async function obtenerFilasVersus(crearConsulta) {
+async function obtenerFilasPaginadas(crearConsulta) {
   const filas = [];
   const tamanoPagina = 1000;
   for (let desde = 0; ; desde += tamanoPagina) {
@@ -17578,11 +17702,11 @@ async function obtenerDatosVersus() {
   const [resultados, mensuales, continentales, rondas, medias] = await Promise.all([
     obtenerResultadosMedallasDiarias("jugador_id, fecha, final_score, created_at, ronda_1, ronda_2, ronda_3, ronda_4, ronda_5"),
     obtenerPodiosMedalleroTotal("ranking_mensual"),
-    obtenerFilasVersus(() => supabaseClient.from("ranking_continentes")
+    obtenerFilasPaginadas(() => supabaseClient.from("ranking_continentes")
       .select("inicio_mes, continente, jugador_id, posicion, porcentaje, rondas_jugadas, puntos")
       .gte("inicio_mes", primerMes).lte("inicio_mes", hoy)
       .order("inicio_mes").order("continente").order("jugador_id")),
-    obtenerFilasVersus(() => supabaseClient.from("rondas_dia")
+    obtenerFilasPaginadas(() => supabaseClient.from("rondas_dia")
       .select("fecha, pais_1, pais_2, pais_3, pais_4, pais_5")
       .gte("fecha", primerMes).lte("fecha", hoy).order("fecha")),
     obtenerClasificacionMedias()
@@ -17821,7 +17945,7 @@ async function abrirVersus() {
   versusEstado.textContent = "Cargando jugadores…";
 
   try {
-    const filas = await obtenerFilasVersus(() => supabaseClient.from("jugadores")
+    const filas = await obtenerFilasPaginadas(() => supabaseClient.from("jugadores")
       .select("id, nombre, alias, fecha_alta, fecha_baja").order("id"));
     if (consulta !== versusConsulta) return;
 
