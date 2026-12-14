@@ -540,6 +540,23 @@ button.selector-tema {
   left: max(20px, calc(50% - 220px));
 }
 
+.acciones-perfil-propio:not(.hidden) {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:6px;
+}
+
+.acciones-perfil-propio .btn-secondary {
+  width:auto;
+  margin:0;
+  padding:6px 10px;
+  font-size:12px;
+  border-radius:8px;
+  background:var(--button-neutral);
+  border:1px solid var(--line-slate);
+}
+
 body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
   display: none;
 }
@@ -2514,11 +2531,12 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
   id="btnInfo"
   class="btn-secondary"
   style="
-    width:auto;
+    flex:1;
+    min-width:0;
     height:36px;
     margin:0;
-    padding:0 14px;
-    font-size:14px;
+    padding:0 9px;
+    font-size:13px;
     line-height:36px;
     box-sizing:border-box;
     background:var(--highlight);
@@ -2533,11 +2551,12 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
   class="btn-secondary"
   onclick="window.location.href='https://www.maptap.gg'"
   style="
-    width:auto;
+    flex:1;
+    min-width:0;
     height:36px;
     margin:0;
     padding:0 9px;
-    font-size:12px;
+    font-size:13px;
     line-height:36px;
     box-sizing:border-box;
     background:var(--highlight);
@@ -2547,26 +2566,6 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 >
   🌍 Ir a MapTap.gg ↗
 </button>
-
-  <button
-    type="button"
-    id="logoutButton"
-    class="btn-secondary"
-  style="
-    width:auto;
-    height:36px;
-    margin:0;
-    padding:0 9px;
-    font-size:14px;
-    line-height:36px;
-    box-sizing:border-box;
-    background:var(--highlight);
-    border:1px solid var(--highlight-border);
-    border-radius:10px;
-  "
-  >
-    Cerrar sesión
-  </button>
 
 </div>
 
@@ -4211,25 +4210,9 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       Perfil
     </h1>
 
-    <div
-      id="editarAliasContainer"
-      class="hidden"
-    >
-      <button
-        id="btnEditarAlias"
-        type="button"
-        class="btn-secondary"
-        style="
-          width:auto;
-          padding:6px 10px;
-          font-size:12px;
-          border-radius:8px;
-          background:var(--button-neutral);
-          border:1px solid var(--line-slate);
-        "
-      >
-        ✏️ Cambiar alias
-      </button>
+    <div id="accionesPerfilPropio" class="acciones-perfil-propio hidden">
+      <button id="btnEditarAlias" type="button" class="btn-secondary">✏️ Cambiar alias</button>
+      <button id="logoutButton" type="button" class="btn-secondary">Cerrar sesión</button>
     </div>
 
   </div>
@@ -13357,14 +13340,9 @@ async function abrirPerfilJugador(jugadorId, nombre) {
   const profileContent =
     document.getElementById("profileContent");
 
-  const editarAliasContainer =
-  document.getElementById("editarAliasContainer");
-
-  if (Number(jugadorId) === Number(jugadorActual.id)) {
-    editarAliasContainer.classList.remove("hidden");
-  } else {
-    editarAliasContainer.classList.add("hidden");
-  }
+  document.getElementById("accionesPerfilPropio").classList.toggle(
+    "hidden", Number(jugadorId) !== Number(jugadorActual.id)
+  );
 
   profileName.textContent = nombre;
 
