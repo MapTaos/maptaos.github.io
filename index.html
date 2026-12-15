@@ -557,6 +557,52 @@ button.selector-tema {
   border:1px solid var(--line-slate);
 }
 
+.soporte-dialog {
+  width:min(560px,calc(100% - 24px));
+  max-height:84dvh;
+  margin:auto;
+  padding:16px;
+  overflow:auto;
+  box-sizing:border-box;
+  background:var(--surface);
+  color:var(--text-body);
+  border:1px solid var(--divider);
+  border-radius:12px;
+}
+.soporte-dialog::backdrop { background:#0b0f18b3; }
+.soporte-dialog.recuperacion-dialog { max-width:430px; }
+.soporte-dialog h2 { margin:0; font-size:clamp(18px,5vw,24px); overflow-wrap:anywhere; }
+.soporte-dialog .community-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+.soporte-dialog .button {
+  width:auto; padding:7px 10px; margin:0; font:inherit; border:1px solid var(--line-slate);
+  border-radius:8px; background:var(--button-secondary); color:var(--text-body); cursor:pointer;
+}
+.soporte-dialog .button:disabled { opacity:.65; cursor:default; }
+.soporte-dialog .button-primary { background:var(--button-primary); color:#fff; }
+.soporte-dialog .button-small { font-size:12px; }
+.soporte-dialog .button-text { background:transparent; }
+.soporte-dialog form { display:grid; gap:10px; margin-top:12px; }
+.soporte-dialog .actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.soporte-dialog label { display:grid; gap:5px; font-size:14px; }
+.soporte-dialog textarea { min-height:84px; resize:vertical; }
+.soporte-dialog :is(textarea,input) { width:100%; margin:0; box-sizing:border-box; font:inherit; }
+.soporte-dialog p { margin:6px 0; }
+.soporte-dialog .form-error { color:var(--text-negative); }
+.soporte-dialog .muted, .soporte-dialog time { color:var(--text-muted); }
+.soporte-dialog time { font-size:12px; }
+.soporte-dialog .community-list, .soporte-dialog .community-messages { display:grid; gap:7px; padding:0; margin:12px 0; list-style:none; }
+.soporte-dialog .community-list .button { display:flex; width:100%; justify-content:space-between; flex-wrap:wrap; gap:6px; text-align:left; }
+.soporte-dialog .community-summary { flex:1 1 10rem; min-width:0; overflow-wrap:anywhere; }
+.soporte-dialog .community-summary strong { display:block; }
+.soporte-dialog .community-messages li { padding:8px 10px; background:var(--surface-subtle); border:1px solid var(--divider); border-radius:8px; }
+.soporte-dialog .community-messages li.mine { background:var(--highlight); }
+.soporte-dialog .community-messages li div { display:flex; justify-content:space-between; gap:6px; flex-wrap:wrap; }
+.soporte-dialog .community-body { white-space:pre-wrap; overflow-wrap:anywhere; }
+.soporte-dialog .community-unread, [data-mensajes-pendientes] { color:var(--text-amber); font-weight:700; }
+.acciones-perfil-soporte { display:flex; justify-content:center; flex-wrap:wrap; gap:6px; width:100%; }
+#btnSolicitarRecuperacion { width:auto; margin:6px auto 0; font-size:13px; }
+.contrasena-requisitos { font-size:12px; color:var(--text-muted); margin:4px 0 12px; }
+
 body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
   display: none;
 }
@@ -1561,6 +1607,8 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
         Entrar
       </button>
 
+      <p class="contrasena-requisitos">Al crear una contraseña, usa al menos 8 caracteres. Puedes usar mayúsculas, minúsculas, números y símbolos.</p>
+      <button id="btnSolicitarRecuperacion" class="btn-secondary" type="button">¿Has olvidado tu contraseña?</button>
       <p id="estadoEnlaceRecuperacion" class="small" role="status" hidden></p>
 
       <p class="small">
@@ -1584,8 +1632,11 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       type="password"
       id="newPassword"
       autocomplete="new-password"
+      minlength="8"
+      aria-describedby="requisitosNuevaContrasena"
       placeholder="Nueva contraseña"
     >
+    <p id="requisitosNuevaContrasena" class="contrasena-requisitos">Usa al menos 8 caracteres. Puedes usar mayúsculas, minúsculas, números y símbolos.</p>
 
     <input
       type="password"
@@ -1609,6 +1660,22 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
 </section>
   
+<dialog id="dialogoRecuperarContrasena" class="card soporte-dialog recuperacion-dialog" aria-labelledby="tituloRecuperarContrasena">
+  <h2 id="tituloRecuperarContrasena">Restablecer contraseña</h2>
+  <form id="formularioRecuperacion">
+    <label for="correoRecuperacion">Correo electrónico
+      <input id="correoRecuperacion" type="email" name="email" autocomplete="username" required>
+    </label>
+    <p class="contrasena-requisitos">Usa al menos 8 caracteres. Puedes usar mayúsculas, minúsculas, números y símbolos.</p>
+    <p id="errorSolicitudRecuperacion" class="form-error" role="alert" hidden></p>
+    <p id="estadoSolicitudRecuperacion" class="muted" role="status" hidden></p>
+    <div class="actions">
+      <button id="btnEnviarRecuperacion" class="button button-primary" type="submit">Enviar enlace</button>
+      <button id="btnCerrarRecuperacion" class="button button-text" type="button">Cerrar</button>
+    </div>
+  </form>
+</dialog>
+
   <!-- APP -->
   <section id="appView" class="hidden">
 
@@ -1835,6 +1902,25 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       "
     >
       📋 Pendientes de jugar hoy ›
+    </button>
+
+    <button
+      type="button"
+      id="btnAdminMensajeria"
+      style="
+        width:100%;
+        padding:13px 12px;
+        background:var(--gold-surface);
+        color:var(--text-warm);
+        border:2px solid #f59e0b;
+        border-radius:10px;
+        font-size:14px;
+        font-weight:600;
+        text-align:left;
+        cursor:pointer;
+      "
+    >
+      💬 Problemas y sugerencias<span data-mensajes-pendientes hidden></span> ›
     </button>
   </div>
 </div>
@@ -4213,6 +4299,10 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     <div id="accionesPerfilPropio" class="acciones-perfil-propio hidden">
       <button id="btnEditarAlias" type="button" class="btn-secondary">✏️ Cambiar alias</button>
       <button id="logoutButton" type="button" class="btn-secondary">Cerrar sesión</button>
+      <div class="acciones-perfil-soporte">
+        <button id="btnReportarProblema" type="button" class="btn-secondary" hidden>Reportar un problema o sugerencia<span data-mensajes-pendientes hidden></span></button>
+        <button id="btnRestablecerContrasena" type="button" class="btn-secondary">Restablecer contraseña</button>
+      </div>
     </div>
 
   </div>
@@ -4770,8 +4860,8 @@ loginButton.addEventListener(
     const confirmacion =
       document.getElementById("confirmPassword").value;
 
-    if (password.length < 6) {
-      alert("La contraseña debe tener al menos 6 caracteres.");
+    if ([...password].length < 8) {
+      alert("Usa al menos 8 caracteres.");
       return;
     }
 
@@ -4786,7 +4876,9 @@ loginButton.addEventListener(
       const { error } = await supabaseClient.auth.updateUser({ password });
 
       if (error) {
-        alert("No se pudo guardar la contraseña. Si el enlace ha caducado, pide otro al administrador.");
+        alert(error.code === "same_password"
+          ? "Elige una contraseña distinta de la anterior."
+          : "No se pudo guardar la contraseña. Comprueba los requisitos o solicita un enlace nuevo.");
         return;
       }
 
@@ -5058,7 +5150,7 @@ jugadorActual = data;
 
 playerName.innerHTML =
   '<span id="btnMiPerfil" role="button" title="Mi perfil" ' +
-  'style="cursor:pointer; background:var(--profile-chip); border:1px solid var(--button-border); padding:4px 7px; border-radius:8px; font-size:13px; font-weight:400;">👤 Perfil</span> ' +
+  'style="cursor:pointer; background:var(--profile-chip); border:1px solid var(--button-border); padding:4px 7px; border-radius:8px; font-size:13px; font-weight:400;">👤 Perfil<span data-mensajes-pendientes hidden></span></span> ' +
   (data.alias || data.nombre);
 
 document
@@ -13343,6 +13435,7 @@ async function abrirPerfilJugador(jugadorId, nombre) {
   document.getElementById("accionesPerfilPropio").classList.toggle(
     "hidden", Number(jugadorId) !== Number(jugadorActual.id)
   );
+  document.getElementById("btnReportarProblema").hidden = Boolean(jugadorActual.es_admin);
 
   profileName.textContent = nombre;
 
@@ -15999,7 +16092,7 @@ async function editarAlias() {
 
 document.getElementById("playerName").innerHTML =
   '<span id="btnMiPerfil" role="button" title="Mi perfil" ' +
-  'style="cursor:pointer; background:var(--profile-chip); padding:4px 7px; border-radius:8px; font-size:13px; font-weight:400;">👤 Perfil</span> ' +
+  'style="cursor:pointer; background:var(--profile-chip); padding:4px 7px; border-radius:8px; font-size:13px; font-weight:400;">👤 Perfil<span data-mensajes-pendientes hidden></span></span> ' +
   aliasLimpio;
 
 document
@@ -18137,6 +18230,7 @@ document
   .getElementById("logoutButton")
   .addEventListener("click", async () => {
 
+  mensajeriaMapTaos.resetViewer();
   await supabaseClient.auth.signOut();
 
   window.location.reload();
@@ -18157,7 +18251,9 @@ async function iniciarApp() {
   }
 
   mostrarApp();
-  
+  mensajeriaMapTaos.resetViewer(jugadorActual.id, Boolean(jugadorActual.es_admin));
+  actualizarMensajeriaMapTaos();
+
   if (jugadorActual.es_admin) {
     document.getElementById("btnAdminAvisos").style.display = "block";
     comprobarPaisesNuevos();
@@ -18206,7 +18302,7 @@ async function comprobarSesion() {
     history.replaceState({}, "", location.pathname);
     mostrarLogin();
     const estado = document.getElementById("estadoEnlaceRecuperacion");
-    estado.textContent = "El enlace no es válido o ha caducado. Pide uno nuevo al administrador.";
+    estado.textContent = "El enlace no es válido o ha caducado. Pulsa «¿Has olvidado tu contraseña?» para solicitar uno nuevo.";
     estado.hidden = false;
     return;
   }
@@ -18217,6 +18313,342 @@ async function comprobarSesion() {
     mostrarLogin();
   }
 }
+const formatoFechaMensajes = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Madrid' });
+
+function crearMensajeriaMapTaos({ request, onStatus, escape }) {
+  let viewer;
+  let overview;
+  let active;
+  let latestRefresh = 0;
+  let busy = false;
+  let returnFocus;
+  let confirmacion = "";
+
+  const dialog = document.createElement('dialog');
+  dialog.className = 'card community-dialog soporte-dialog';
+  dialog.setAttribute('aria-labelledby', 'community-title');
+  document.body.append(dialog);
+
+  const errorLine = '<p class="form-error" role="alert" hidden></p>';
+  const date = (value) => escape(formatoFechaMensajes.format(new Date(value)));
+  const textarea = (label) => `<label class="field-label">${label}<textarea name="body" maxlength="2500" required></textarea></label>`;
+
+  function display(title, content, closeLabel = 'Cerrar') {
+    dialog.innerHTML = `<header class="community-heading"><h2 id="community-title" tabindex="-1">${title}</h2>
+      <button class="button button-small" type="button" data-community="close">${closeLabel}</button></header>
+      ${errorLine}<p role="status" ${confirmacion ? "" : "hidden"}>${escape(confirmacion)}</p>${content}`;
+    dialog.querySelector('#community-title').focus();
+  }
+
+  function showError(text) {
+    const field = dialog.querySelector('.form-error');
+    field.textContent = text;
+    field.hidden = false;
+  }
+
+  function resetViewer(key, admin = false) {
+    if (viewer?.key === key) return;
+    if (dialog.open) dialog.close();
+    active = null;
+    busy = false;
+    viewer = key ? { key, admin } : undefined;
+    overview = undefined;
+    latestRefresh++;
+    onStatus();
+  }
+
+  async function refresh({ auto = false } = {}) {
+    if (!viewer) return;
+    const owner = viewer;
+    const sequence = ++latestRefresh;
+    try {
+      const updated = await request('communications');
+      if (viewer !== owner || latestRefresh !== sequence) return;
+      overview = updated;
+      onStatus(overview);
+      const context = active;
+      if (auto && context?.report && !busy) {
+        const id = context.report;
+        const report = await request('report', { p_report: id });
+        if (active === context && context.report === id && !busy && latestRefresh === sequence &&
+            lastMessageId(report) !== context.lastMessage) {
+          await showThread(id, context, report);
+        }
+      }
+    } catch (error) {
+      if (!auto) throw error;
+    }
+  }
+
+  const lastMessageId = (report) => report.latestId ?? report.messages?.at(-1)?.id ?? null;
+
+  async function showReports(context) {
+    context.report = null;
+    context.lastMessage = null;
+    const title = viewer.admin ? 'Problemas y sugerencias' : 'Conversación con el administrador';
+    display(title, '<p class="muted" role="status">Cargando conversaciones…</p>');
+    const reports = await request('reports');
+    if (active !== context) return;
+    if (!viewer.admin) {
+      if (reports.length) await showThread(reports[0].id, context);
+      else display(title, messageForm('report_create'));
+      return;
+    }
+    const list = reports.length ? `<ul class="community-list">${reports.map((report) =>
+      `<li><button class="button" type="button" data-report="${escape(report.id)}">
+        ${report.unread ? '<span class="community-unread" aria-label="Mensaje nuevo">⚠</span>' : ''}
+        <span class="community-summary"><strong>${escape(report.player)}</strong>
+          <span>${escape(report.subject)}</span></span>
+        <time datetime="${escape(report.updatedAt)}">${date(report.updatedAt)}</time>
+      </button></li>`).join('')}</ul>` : '<p class="muted">Todavía no hay mensajes de jugadores.</p>';
+    display(title, list);
+  }
+
+  function messageForm(action) {
+    return `<form class="community-form" data-community-form="${action}">
+      ${textarea(viewer.admin ? 'Respuesta' : 'Mensaje para el administrador')}
+      <div class="actions"><button type="submit" class="button button-primary">${viewer.admin ? 'Enviar respuesta' : 'Enviar mensaje'}</button></div>
+    </form>`;
+  }
+
+  async function showThread(id, context, updated) {
+    const report = updated ?? await request('report', { p_report: id });
+    if (active !== context) return;
+    const draft = updated ? dialog.querySelector('textarea[name="body"]') : null;
+    const restoreFocus = draft && document.activeElement === draft;
+    context.report = id;
+    context.lastMessage = lastMessageId(report);
+    const messages = (report.messages ?? []).slice(-5);
+    display(viewer.admin ? escape(report.player) : 'Conversación con el administrador', `
+      ${viewer.admin ? '<button type="button" class="button button-small" data-community="reports">Volver a mensajes</button>' : ''}
+      ${messages.length === 5 ? '<p class="muted">Últimos 5 mensajes</p>' : ''}
+      ${messages.length ? `<ol class="community-messages">${messages.map((entry) => `<li class="${entry.mine ? 'mine' : ''}">
+        <div><strong>${entry.mine ? 'Tú' : viewer.admin ? escape(report.player) : 'Administrador'}</strong>
+          <time datetime="${escape(entry.sentAt)}">${date(entry.sentAt)}</time></div>
+        <p class="community-body">${escape(entry.body)}</p>
+      </li>`).join('')}</ol>` : '<p class="muted">No hay mensajes en esta conversación.</p>'}
+      ${messageForm('report_reply')}
+      ${messages.length ? '<div class="actions"><button type="button" class="button button-small" data-community="clear-report">Borrar conversación</button></div>' : ''}`);
+    if (draft) {
+      const field = dialog.querySelector('textarea[name="body"]');
+      field.value = draft.value;
+      if (restoreFocus) {
+        field.focus({ preventScroll: true });
+        field.setSelectionRange(draft.selectionStart, draft.selectionEnd);
+      }
+    }
+    if (context.lastMessage) {
+      try {
+        await request('report_seen', { p_report: id, p_message: context.lastMessage });
+        if (active === context) await refresh();
+      } catch {
+        // The pending indicator remains until the read receipt is confirmed.
+      }
+    }
+  }
+
+  async function open(trigger) {
+    if (!viewer || dialog.open) return;
+    const context = {};
+    active = context;
+    busy = false;
+    returnFocus = trigger;
+    confirmacion = "";
+    display('Problemas y sugerencias', '<p class="muted" role="status">Cargando…</p>');
+    dialog.showModal();
+    try {
+      await showReports(context);
+    } catch (error) {
+      if (active === context) showError(error.message);
+    }
+  }
+
+  async function run(button, task) {
+    if (!active || busy) return;
+    const context = active;
+    busy = true;
+    button.disabled = true;
+    dialog.querySelector('.form-error').hidden = true;
+    try {
+      await task(context);
+    } catch (error) {
+      if (active === context) showError(error.message);
+    } finally {
+      if (active === context) busy = false;
+      button.disabled = false;
+    }
+  }
+
+  dialog.addEventListener('cancel', (event) => {
+    if (busy) event.preventDefault();
+  });
+  dialog.addEventListener('close', () => {
+    if (!dialog.open) {
+      active = null;
+      busy = false;
+      dialog.replaceChildren();
+      if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
+      returnFocus = undefined;
+    }
+  });
+  dialog.addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (!button || busy || !active) return;
+    const action = button.dataset.community;
+    if (action === 'close') {
+      dialog.close();
+    } else if (button.dataset.report) {
+      void run(button, (context) => showThread(button.dataset.report, context));
+    } else if (action === 'reports') {
+      void run(button, (context) => showReports(context));
+    } else if (action === 'clear-report' && window.confirm('¿Borrar todos los mensajes de esta conversación para el jugador y el administrador? Esta acción es permanente.')) {
+      void run(button, async (context) => {
+        await request('report_clear', { p_report: context.report, p_last_message: context.lastMessage });
+        if (active !== context) return;
+        confirmacion = 'Conversación borrada para ambos.';
+        void refresh({ auto: true });
+        await showReports(context);
+      });
+    }
+  });
+  dialog.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const form = event.target;
+    const action = form.dataset.communityForm;
+    if (!action || !active || busy) return;
+    const body = form.elements.body.value.trim();
+    if (!body) {
+      showError('Escribe un mensaje.');
+      form.elements.body.focus();
+      return;
+    }
+    void run(event.submitter ?? form.querySelector('button[type="submit"]'), async (context) => {
+      const id = action === 'report_create' ? await request(action, { p_body: body }) : context.report;
+      if (action === 'report_reply') await request(action, { p_report: id, p_body: body });
+      if (active !== context) return;
+      form.reset();
+      confirmacion = viewer.admin ? 'Respuesta enviada.' : 'Mensaje enviado.';
+      await showThread(id, context);
+    });
+  });
+  return { open, refresh, resetViewer };
+}
+
+const mensajeriaMapTaos = crearMensajeriaMapTaos({
+  async request(accion, argumentos = {}) {
+    const { data, error } = await supabaseClient.rpc("maptaos_mensajes", { p_accion: accion, ...argumentos });
+    if (error) {
+      const texto = ["42501", "22023"].includes(error.code)
+        ? error.message
+        : "No se pudieron cargar o guardar los mensajes. Inténtalo de nuevo.";
+      throw new Error(texto);
+    }
+    return data;
+  },
+  onStatus(estado) {
+    const pendientes = Number(estado?.reportsUnread || 0);
+    document.querySelectorAll("[data-mensajes-pendientes]").forEach(indicador => {
+      indicador.textContent = pendientes ? ` ⚠ ${pendientes}` : "";
+      indicador.hidden = !pendientes;
+    });
+  },
+  escape(valor) {
+    return String(valor ?? "").replace(/[&<>"']/g, caracter =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[caracter]);
+  }
+});
+
+function actualizarMensajeriaMapTaos() {
+  if (jugadorActual?.password_configurada && !jugadorRecuperacion && !document.hidden) {
+    void mensajeriaMapTaos.refresh({ auto: true });
+  }
+}
+document.addEventListener("visibilitychange", actualizarMensajeriaMapTaos);
+setInterval(actualizarMensajeriaMapTaos, 30000);
+
+for (const id of ["btnReportarProblema", "btnAdminMensajeria"]) {
+  document.getElementById(id).addEventListener("click", evento => {
+    void mensajeriaMapTaos.open(evento.currentTarget);
+  });
+}
+
+const dialogoRecuperarContrasena = document.getElementById("dialogoRecuperarContrasena");
+const formularioRecuperacion = document.getElementById("formularioRecuperacion");
+const correoRecuperacion = document.getElementById("correoRecuperacion");
+const estadoRecuperacion = document.getElementById("estadoSolicitudRecuperacion");
+const errorRecuperacion = document.getElementById("errorSolicitudRecuperacion");
+const enviarRecuperacion = document.getElementById("btnEnviarRecuperacion");
+const cerrarRecuperacion = document.getElementById("btnCerrarRecuperacion");
+
+async function abrirDialogoRecuperacion(desdePerfil) {
+  formularioRecuperacion.reset();
+  formularioRecuperacion.dataset.desdePerfil = String(desdePerfil);
+  estadoRecuperacion.hidden = errorRecuperacion.hidden = true;
+  correoRecuperacion.readOnly = desdePerfil;
+  cerrarRecuperacion.textContent = desdePerfil ? "Cerrar" : "Volver a iniciar sesión";
+  enviarRecuperacion.disabled = desdePerfil;
+  dialogoRecuperarContrasena.showModal();
+
+  if (!desdePerfil) {
+    correoRecuperacion.value = document.getElementById("email").value.trim();
+    correoRecuperacion.focus();
+    return;
+  }
+
+  const { data } = await supabaseClient.auth.getUser().catch(() => ({}));
+  if (!dialogoRecuperarContrasena.open) return;
+  correoRecuperacion.value = data?.user?.email || "";
+  enviarRecuperacion.disabled = !correoRecuperacion.value;
+  if (!correoRecuperacion.value) {
+    errorRecuperacion.textContent = "No hay un correo asociado a esta cuenta.";
+    errorRecuperacion.hidden = false;
+  }
+}
+
+document.getElementById("btnSolicitarRecuperacion").addEventListener("click", () => abrirDialogoRecuperacion(false));
+document.getElementById("btnRestablecerContrasena").addEventListener("click", () => abrirDialogoRecuperacion(true));
+cerrarRecuperacion.addEventListener("click", () => dialogoRecuperarContrasena.close());
+dialogoRecuperarContrasena.addEventListener("cancel", evento => {
+  if (formularioRecuperacion.dataset.enviando === "true") evento.preventDefault();
+});
+
+formularioRecuperacion.addEventListener("submit", async evento => {
+  evento.preventDefault();
+  if (enviarRecuperacion.disabled) return;
+  const desdePerfil = formularioRecuperacion.dataset.desdePerfil === "true";
+  enviarRecuperacion.disabled = cerrarRecuperacion.disabled = true;
+  formularioRecuperacion.dataset.enviando = "true";
+  errorRecuperacion.hidden = true;
+
+  try {
+    const correo = desdePerfil
+      ? (await supabaseClient.auth.getUser()).data?.user?.email
+      : correoRecuperacion.value.trim();
+    if (!correo) throw new Error("Introduce el correo de tu cuenta.");
+
+    const { error } = await supabaseClient.auth.resetPasswordForEmail(correo, {
+      redirectTo: new URL(".", location.href).href
+    });
+    if (error && error.code !== "user_not_found") {
+      const limitado = error.status === 429 ||
+        ["over_email_send_rate_limit", "over_request_rate_limit"].includes(error.code);
+      throw new Error(limitado
+        ? "Se han solicitado demasiados enlaces. Espera un poco antes de volver a intentarlo."
+        : "No se pudo solicitar el enlace. Inténtalo más tarde.");
+    }
+    estadoRecuperacion.textContent = "Si el correo está registrado, recibirás un enlace para crear una nueva contraseña.";
+    estadoRecuperacion.hidden = false;
+    correoRecuperacion.readOnly = true;
+  } catch (error) {
+    errorRecuperacion.textContent = error.message || "No se pudo solicitar el enlace. Inténtalo más tarde.";
+    errorRecuperacion.hidden = false;
+    enviarRecuperacion.disabled = false;
+  } finally {
+    cerrarRecuperacion.disabled = false;
+    delete formularioRecuperacion.dataset.enviando;
+  }
+});
+
 comprobarSesion();
 
 </script>
