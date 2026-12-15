@@ -93,6 +93,8 @@
   --gold-divider: #f3d7a4;
   --chart-trend: #1d4ed8;
   --chart-score: #6495ed;
+  --chart-versus-a: #2563a6;
+  --chart-versus-b: #a44c09;
   --chart-mean: #ec4899;
   --distribution-player-bar: #16a34a;
   --chart-axis-text: #666;
@@ -174,6 +176,8 @@
   --gold-divider: #735c39;
   --chart-trend: #8bb8ff;
   --chart-score: #64e4fa;
+  --chart-versus-a: #64e4fa;
+  --chart-versus-b: #ffba62;
   --chart-mean: #ff8bd9;
   --distribution-player-bar: #69cf94;
   --chart-axis-text: #c6d0db;
@@ -1557,6 +1561,87 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
     .versus-extremo {
       display: block;
+    }
+
+    .versus-evolucion {
+      margin-top: 16px;
+    }
+
+    .versus-evolucion h3 {
+      font-size: 15px;
+      margin: 0 0 8px;
+    }
+
+    #selectorEvolucionVersus {
+      display: flex;
+      gap: 4px;
+    }
+
+    .versus-navegacion-evolucion:not([hidden]) {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 4px;
+      margin-top: 6px;
+    }
+
+    #selectorEvolucionVersus button,
+    .versus-navegacion-evolucion button {
+      width: auto;
+      margin: 0;
+      padding: 6px 5px;
+      font-size: 12px;
+      background: var(--button-idle);
+      color: var(--text-strong);
+      border: 1px solid var(--button-border);
+      border-radius: 8px;
+    }
+
+    #selectorEvolucionVersus button {
+      flex: 1;
+    }
+
+    #selectorEvolucionVersus button.active {
+      background: var(--button-selected);
+      color: var(--button-selected-text);
+      border-color: var(--selected-border);
+    }
+
+    .versus-evolucion-mes {
+      margin: 8px 0 0;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .versus-evolucion-leyenda {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 4px 12px;
+      margin: 8px 0;
+      padding: 0;
+      list-style: none;
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+
+    .versus-evolucion-leyenda li::before {
+      content: "";
+      display: inline-block;
+      width: 14px;
+      margin-right: 5px;
+      border-top: 2px solid var(--chart-versus-a);
+      vertical-align: middle;
+    }
+
+    .versus-evolucion-leyenda li + li::before {
+      border-top: 2px dashed var(--chart-versus-b);
+    }
+
+    .versus-evolucion-lienzo {
+      position: relative;
+      height: clamp(210px, 42vw, 270px);
     }
 
     .versus-solo-lector {
@@ -4690,7 +4775,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
           // El cambio sigue disponible durante esta visita.
         }
 
-        ["evolutionChart", "evolutionChartGrupo"].forEach(id => {
+        ["evolutionChart", "evolutionChartGrupo", "evolutionChartVersus"].forEach(id => {
           window.Chart?.getChart(id)?.update("none");
         });
       });
@@ -17884,6 +17969,130 @@ function resultadosJugadorVersus(jugador, datos) {
 
 const versusNombresPaises = new Intl.DisplayNames(["es"], { type: "region" });
 
+function configurarEvolucionVersus(jugadores, partidas) {
+  const panel = versusComparacion.querySelector(".versus-evolucion");
+  const selector = panel.querySelector("#selectorEvolucionVersus");
+  const navegacion = panel.querySelector(".versus-navegacion-evolucion");
+  const tituloMes = panel.querySelector(".versus-evolucion-mes");
+  const leyenda = panel.querySelector(".versus-evolucion-leyenda");
+  const estado = panel.querySelector(".versus-evolucion-estado");
+  const lienzo = panel.querySelector(".versus-evolucion-lienzo");
+  const canvas = lienzo.querySelector("canvas");
+  const fechaCorta = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "numeric", timeZone: "UTC" });
+  const fechaCompleta = new Intl.DateTimeFormat("es-ES", { dateStyle: "long", timeZone: "UTC" });
+  const jugadoresPorId = new Map(jugadores.map((jugador, i) => [String(jugador.id), i]));
+  const series = jugadores.map(() => new Map());
+  for (const { jugador_id, fecha, final_score } of partidas) {
+    const indice = jugadoresPorId.get(String(jugador_id));
+    if (indice !== undefined) series[indice].set(fecha, Number(final_score));
+  }
+  canvas.setAttribute("aria-label", `Puntuaciones diarias de ${jugadores[0].nombreVisible} y ${jugadores[1].nombreVisible}`);
+  let periodo = "todo";
+  let mes = 0;
+
+  function dibujarEvolucion() {
+    window.Chart?.getChart(canvas)?.destroy();
+    const rango = obtenerPeriodoDistribucion(periodo, mes);
+    const mensual = periodo === "mes";
+    tituloMes.hidden = navegacion.hidden = !mensual;
+    tituloMes.textContent = mensual ? rango.etiqueta : "";
+    navegacion.querySelector('[data-desplazamiento="-1"]').disabled =
+      !obtenerPeriodoDistribucion("mes", mes - 1).valido;
+    navegacion.querySelector('[data-desplazamiento="1"]').disabled = mes >= 0;
+    for (const boton of selector.querySelectorAll("button")) {
+      const seleccionado = boton.dataset.periodo === periodo;
+      boton.classList.toggle("active", seleccionado);
+      boton.setAttribute("aria-pressed", String(seleccionado));
+    }
+
+    const fechasPorJugador = series.map(serie => [...serie.keys()]
+      .filter(fecha => fecha >= rango.fechaInicio && fecha <= rango.fechaFin));
+    const fechasJugadas = fechasPorJugador.flat().sort();
+    const hayDatos = Boolean(fechasJugadas.length);
+    lienzo.hidden = !hayDatos || !window.Chart;
+    estado.hidden = !lienzo.hidden;
+    estado.textContent = hayDatos ? "No se pudo cargar la gráfica." : "No hay partidas en el período seleccionado.";
+    leyenda.replaceChildren(...jugadores.map(({ nombreVisible }, i) => {
+      const item = document.createElement("li");
+      item.textContent = nombreVisible + (fechasPorJugador[i].length ? "" : " (sin partidas)");
+      return item;
+    }));
+    if (lienzo.hidden) return;
+
+    const fechas = [];
+    const ultimaFecha = Date.parse(fechasJugadas.at(-1));
+    for (let dia = Date.parse(fechasJugadas[0]); dia <= ultimaFecha; dia += 86400000) {
+      fechas.push(new Date(dia).toISOString().slice(0, 10));
+    }
+    const colores = ["--chart-versus-a", "--chart-versus-b"];
+
+    new Chart(canvas, {
+      type: "line",
+      data: {
+        labels: fechas,
+        datasets: jugadores.map(({ nombreVisible }, i) => ({
+          label: nombreVisible,
+          data: fechas.map(fecha => series[i].get(fecha) ?? null),
+          borderColor: () => colorTemaMapTaos(colores[i]),
+          backgroundColor: () => colorTemaMapTaos(colores[i]),
+          borderDash: i ? [6, 3] : [],
+          pointStyle: i ? "rectRot" : "circle",
+          borderWidth: 2,
+          pointRadius: fechas.length > 100 && fechasPorJugador[i].length > 1 ? 1 : 2,
+          pointHoverRadius: 4,
+          spanGaps: true,
+          tension: 0.25
+        }))
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: {
+            title: puntos => fechaCompleta.format(new Date(puntos[0].label)),
+            label: punto => `${punto.dataset.label}: ${punto.parsed.y} puntos`
+          } }
+        },
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: {
+              maxTicksLimit: 7,
+              maxRotation: 0,
+              color: () => colorTemaMapTaos("--chart-axis-text"),
+              callback: indice => fechaCorta.format(new Date(fechas[indice]))
+            }
+          },
+          y: {
+            suggestedMax: 1000,
+            grid: { color: () => colorTemaMapTaos("--chart-grid") },
+            ticks: { color: () => colorTemaMapTaos("--chart-axis-text") }
+          }
+        }
+      }
+    });
+  }
+
+  selector.addEventListener("click", evento => {
+    const boton = evento.target.closest("[data-periodo]");
+    if (!boton || boton.dataset.periodo === periodo) return;
+    periodo = boton.dataset.periodo;
+    mes = 0;
+    dibujarEvolucion();
+  });
+  navegacion.addEventListener("click", evento => {
+    const boton = evento.target.closest("[data-desplazamiento]");
+    if (!boton || boton.disabled) return;
+    const paso = Number(boton.dataset.desplazamiento);
+    mes = paso ? mes + paso : 0;
+    dibujarEvolucion();
+  });
+  dibujarEvolucion();
+}
+
 function dibujarVersus(jugadores, datos) {
   const perfiles = jugadores.map(jugador => resultadosJugadorVersus(jugador, datos));
   const sumar = valores => valores.reduce((total, valor) => total + valor, 0);
@@ -17984,11 +18193,32 @@ function dibujarVersus(jugadores, datos) {
         ${filaExtremo("Peor país", "extremosPais", 1)}
       </tbody>
     </table>
+    <section class="versus-evolucion" aria-labelledby="versusEvolucionTitulo">
+      <h3 id="versusEvolucionTitulo" class="home-section-title">📈 Evolución de los jugadores</h3>
+      <div id="selectorEvolucionVersus" role="group" aria-label="Período de la evolución">
+        <button type="button" data-periodo="mes" aria-pressed="false">Mes</button>
+        <button type="button" data-periodo="6m" aria-pressed="false">6 meses</button>
+        <button type="button" data-periodo="1a" aria-pressed="false">1 año</button>
+        <button type="button" data-periodo="todo" aria-pressed="true" class="active">Todo</button>
+      </div>
+      <div class="versus-navegacion-evolucion" role="group" aria-label="Navegación por meses" hidden>
+        <button type="button" data-desplazamiento="-1">◀ Anterior</button>
+        <button type="button" data-desplazamiento="0">Actual</button>
+        <button type="button" data-desplazamiento="1">Siguiente ▶</button>
+      </div>
+      <p class="versus-evolucion-mes" aria-live="polite" hidden></p>
+      <ul class="versus-evolucion-leyenda" aria-label="Jugadores"></ul>
+      <p class="versus-estado versus-evolucion-estado" role="status" hidden></p>
+      <div class="versus-evolucion-lienzo">
+        <canvas id="evolutionChartVersus" role="img"></canvas>
+      </div>
+    </section>
   `;
 
   for (const celda of versusComparacion.querySelectorAll("[data-versus-nombre]")) {
     celda.textContent = jugadores[Number(celda.dataset.versusNombre)].nombreVisible;
   }
+  configurarEvolucionVersus(jugadores, datos.partidas);
 }
 
 async function actualizarVersus() {
@@ -18001,6 +18231,7 @@ async function actualizarVersus() {
     }
   }
 
+  window.Chart?.getChart("evolutionChartVersus")?.destroy();
   versusComparacion.replaceChildren();
   versusComparacion.setAttribute("aria-busy", "false");
   versusEstado.textContent = "";
@@ -18032,6 +18263,7 @@ async function abrirVersus() {
   const consulta = ++versusConsulta;
   const seleccionAnterior = versusSelectores.map(selector => selector.value);
   versusDatos = null;
+  window.Chart?.getChart("evolutionChartVersus")?.destroy();
   versusComparacion.replaceChildren();
   versusComparacion.setAttribute("aria-busy", "false");
   versusSelectores.forEach(selector => { selector.disabled = true; });
