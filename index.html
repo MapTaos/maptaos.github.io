@@ -603,7 +603,38 @@ button.selector-tema {
 .soporte-dialog .community-messages li div { display:flex; justify-content:space-between; gap:6px; flex-wrap:wrap; }
 .soporte-dialog .community-body { white-space:pre-wrap; overflow-wrap:anywhere; }
 .soporte-dialog .community-unread, [data-mensajes-pendientes] { color:var(--text-amber); font-weight:700; }
-.acciones-perfil-soporte { display:flex; justify-content:center; flex-wrap:wrap; gap:6px; width:100%; }
+.acciones-perfil-soporte {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:14px;
+  width:100%;
+}
+
+#btnAdminAvisos {
+  display:none;
+  position:absolute;
+  right:38px;
+  width:28px;
+  height:28px;
+  margin:0;
+  padding:4px;
+  cursor:pointer;
+  background:transparent;
+  border:0;
+  color:var(--text-strong);
+}
+#btnAdminAvisos > svg { display:block; width:20px; height:20px; }
+#indicadorAlertaAdmin {
+  position:absolute;
+  top:-5px;
+  right:-5px;
+  padding:2px;
+  border-radius:4px;
+  background:#f6cb60;
+  color:#292524;
+}
+#indicadorAlertaAdmin svg { display:block; width:12px; height:12px; }
 #btnSolicitarRecuperacion { width:auto; margin:6px auto 0; font-size:13px; }
 .contrasena-requisitos { font-size:12px; color:var(--text-muted); margin:4px 0 12px; }
 
@@ -1803,24 +1834,10 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     🌍 MapTaos
   </h1>
 
-  <span
-    id="btnAdminAvisos"
-    role="button"
-    aria-label="Administrar avisos"
-    title="Administrar avisos"
-    style="
-      display:none;
-      position:absolute;
-      right:38px;
-      cursor:pointer;
-      font-size:18px;
-    "
-  >✏️<span
-    id="indicadorPaisNuevo"
-    hidden
-    aria-hidden="true"
-    style="position:absolute;top:-8px;right:-7px;font-size:12px;line-height:1;"
-  >⚠️</span></span>
+  <button type="button" id="btnAdminAvisos" aria-label="Administración" title="Administración">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m9 3-.5 3-2.5 1.5L3 6.8l-1 2 2 2.2v2l-2 2.2 1 2 3-.7L8.5 18l.5 3h6l.5-3 2.5-1.5 3 .7 1-2-2-2.2v-2l2-2.2-1-2-3 .7L15.5 6 15 3z"/></svg>
+    <span id="indicadorAlertaAdmin" hidden aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 4.1a2 2 0 0 1 3.4 0l8 13.7a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3z"/><path d="M12 9v4.5m0 3.1v.2"/></svg></span>
+  </button>
       
   <span
     id="btnAvisos"
@@ -4412,8 +4429,8 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       <button id="btnEditarAlias" type="button" class="btn-secondary">✏️ Cambiar alias</button>
       <button id="logoutButton" type="button" class="btn-secondary">Cerrar sesión</button>
       <div class="acciones-perfil-soporte">
-        <button id="btnReportarProblema" type="button" class="btn-secondary" hidden>Reportar un problema o sugerencia<span data-mensajes-pendientes hidden></span></button>
         <button id="btnRestablecerContrasena" type="button" class="btn-secondary">Restablecer contraseña</button>
+        <button id="btnReportarProblema" type="button" class="btn-secondary" hidden>Reportar un problema o sugerencia<span data-mensajes-pendientes hidden></span></button>
       </div>
     </div>
 
@@ -5139,11 +5156,19 @@ function actualizarIndicadorPaisNuevo(pendientes, marcarRevisados = false) {
   }
 
   const hayNuevo = codigos.some(codigo => !revisados.has(codigo));
-  document.getElementById("indicadorPaisNuevo").hidden = !hayNuevo;
-  document.getElementById("btnAdminAvisos").setAttribute(
-    "aria-label",
-    hayNuevo ? "Administración: nuevo país no reconocido" : "Administración"
-  );
+  document.getElementById("btnAdminAvisos").dataset.paisNuevo = String(hayNuevo);
+  actualizarAlertaAdministracion();
+}
+
+function actualizarAlertaAdministracion() {
+  const boton = document.getElementById("btnAdminAvisos");
+  const alertas = [];
+  if (boton.dataset.paisNuevo === "true") alertas.push("nuevo país no reconocido");
+  if (boton.dataset.mensajesNuevos === "true") alertas.push("mensajes nuevos");
+  document.getElementById("indicadorAlertaAdmin").hidden = alertas.length === 0;
+  const etiqueta = ["Administración", ...alertas].join(" · ");
+  boton.setAttribute("aria-label", etiqueta);
+  boton.title = etiqueta;
 }
 
 async function comprobarPaisesNuevos() {
@@ -15715,6 +15740,14 @@ top50.forEach((fila, i) => {
 let desplazamientoMesEvolucion = 0;
 
   
+function estiloSerieEvolucion(totalFechas, totalPartidas = totalFechas) {
+  return {
+    borderWidth: 1.25,
+    pointRadius: totalFechas > 100 && totalPartidas > 1 ? 0.75 : 1.25,
+    pointHoverRadius: 3
+  };
+}
+
 function mostrarEvolucion(resultados, periodo) {
 
   const contenedor = document.getElementById("profileChart");
@@ -15892,12 +15925,10 @@ datasets: [
     data: puntuaciones,
     borderColor: () => colorTemaMapTaos("--chart-score"),
     backgroundColor: () => colorTemaMapTaos("--chart-score"),
-    borderWidth: 2,
+    ...estiloSerieEvolucion(puntuaciones.length),
     tension: 0.40,
     cubicInterpolationMode: "monotone",
-    pointRadius: 1,
     pointHitRadius: 18,
-    pointHoverRadius: 3,
   },
   {
     label: "Media",
@@ -18081,9 +18112,7 @@ function configurarEvolucionVersus(jugadores, partidas) {
           backgroundColor: () => colorTemaMapTaos(colores[i]),
           borderDash: i ? [6, 3] : [],
           pointStyle: i ? "rectRot" : "circle",
-          borderWidth: 1.25,
-          pointRadius: fechas.length > 100 && fechasPorJugador[i].length > 1 ? 0.75 : 1.25,
-          pointHoverRadius: 3,
+          ...estiloSerieEvolucion(fechas.length, fechasPorJugador[i].length),
           spanGaps: true,
           tension: 0.25
         }))
@@ -18830,6 +18859,9 @@ const mensajeriaMapTaos = crearMensajeriaMapTaos({
   },
   onStatus(estado) {
     const pendientes = Number(estado?.reportsUnread || 0);
+    document.getElementById("btnAdminAvisos").dataset.mensajesNuevos =
+      String(Boolean(jugadorActual?.es_admin && pendientes > 0));
+    actualizarAlertaAdministracion();
     document.querySelectorAll("[data-mensajes-pendientes]").forEach(indicador => {
       indicador.textContent = pendientes ? ` ⚠ ${pendientes}` : "";
       indicador.hidden = !pendientes;
