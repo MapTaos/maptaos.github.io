@@ -18718,6 +18718,7 @@ function crearMensajeriaMapTaos({ request, onStatus, escape }) {
 
   function messageForm(action) {
     return `<form class="community-form" data-community-form="${action}">
+      ${viewer.admin ? '' : '<p class="muted">Tu mensaje lo recibe el administrador de MapTaos. Solo tú y el administrador podéis ver la conversación. Para eliminarla, pulsa «Borrar conversación» y confirma. Se borrarán todos los mensajes para ambos. La acción es definitiva.</p>'}
       ${textarea(viewer.admin ? 'Respuesta' : 'Mensaje para el administrador')}
       <div class="actions"><button type="submit" class="button button-primary">${viewer.admin ? 'Enviar respuesta' : 'Enviar mensaje'}</button></div>
     </form>`;
