@@ -1639,6 +1639,33 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       border-top: 2px dashed var(--chart-versus-b);
     }
 
+    .versus-evolucion-marco:not([hidden]) {
+      display: grid;
+      grid-template-columns: 35px minmax(0, 1fr);
+    }
+
+    .versus-evolucion-eje {
+      position: relative;
+      color: var(--chart-axis-text);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .versus-evolucion-eje span {
+      position: absolute;
+      right: 4px;
+      transform: translateY(-50%);
+    }
+
+    .versus-evolucion-scroll {
+      overflow-x: auto;
+    }
+
+    .versus-evolucion-scroll:focus-visible {
+      outline: 2px solid var(--text-link);
+      outline-offset: 2px;
+    }
+
     .versus-evolucion-lienzo {
       position: relative;
       height: clamp(360px, 52vw, 480px);
@@ -17976,7 +18003,10 @@ function configurarEvolucionVersus(jugadores, partidas) {
   const tituloMes = panel.querySelector(".versus-evolucion-mes");
   const leyenda = panel.querySelector(".versus-evolucion-leyenda");
   const estado = panel.querySelector(".versus-evolucion-estado");
-  const lienzo = panel.querySelector(".versus-evolucion-lienzo");
+  const marco = panel.querySelector(".versus-evolucion-marco");
+  const desplazable = marco.querySelector(".versus-evolucion-scroll");
+  const ejeFijo = marco.querySelector(".versus-evolucion-eje");
+  const lienzo = marco.querySelector(".versus-evolucion-lienzo");
   const canvas = lienzo.querySelector("canvas");
   const fechaCorta = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "numeric", timeZone: "UTC" });
   const fechaCompleta = new Intl.DateTimeFormat("es-ES", { dateStyle: "long", timeZone: "UTC" });
@@ -18009,15 +18039,15 @@ function configurarEvolucionVersus(jugadores, partidas) {
       .filter(fecha => fecha >= rango.fechaInicio && fecha <= rango.fechaFin));
     const fechasJugadas = fechasPorJugador.flat().sort();
     const hayDatos = Boolean(fechasJugadas.length);
-    lienzo.hidden = !hayDatos || !window.Chart;
-    estado.hidden = !lienzo.hidden;
+    marco.hidden = !hayDatos || !window.Chart;
+    estado.hidden = !marco.hidden;
     estado.textContent = hayDatos ? "No se pudo cargar la gráfica." : "No hay partidas en el período seleccionado.";
     leyenda.replaceChildren(...jugadores.map(({ nombreVisible }, i) => {
       const item = document.createElement("li");
       item.textContent = nombreVisible + (fechasPorJugador[i].length ? "" : " (sin partidas)");
       return item;
     }));
-    if (lienzo.hidden) return;
+    if (marco.hidden) return;
 
     const fechas = [];
     const ultimaFecha = Date.parse(fechasJugadas.at(-1));
@@ -18025,9 +18055,23 @@ function configurarEvolucionVersus(jugadores, partidas) {
       fechas.push(new Date(dia).toISOString().slice(0, 10));
     }
     const colores = ["--chart-versus-a", "--chart-versus-b"];
+    const anchoMinimo = fechas.length > 31 ? Math.min(fechas.length * 12, 4200) : 0;
+    lienzo.style.minWidth = `${anchoMinimo}px`;
 
     new Chart(canvas, {
       type: "line",
+      plugins: [{
+        id: "ejeFijoVersus",
+        afterLayout(grafica) {
+          const eje = grafica.scales.y;
+          ejeFijo.replaceChildren(...eje.ticks.map(({ value }, i) => {
+            const etiqueta = document.createElement("span");
+            etiqueta.style.top = `${eje.getPixelForTick(i)}px`;
+            etiqueta.textContent = versusNumero.format(value);
+            return etiqueta;
+          }));
+        }
+      }],
       data: {
         labels: fechas,
         datasets: jugadores.map(({ nombreVisible }, i) => ({
@@ -18048,6 +18092,7 @@ function configurarEvolucionVersus(jugadores, partidas) {
         responsive: true,
         maintainAspectRatio: false,
         animation: false,
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
         interaction: { mode: "index", intersect: false },
         plugins: {
           legend: { display: false },
@@ -18060,7 +18105,7 @@ function configurarEvolucionVersus(jugadores, partidas) {
           x: {
             grid: { display: false },
             ticks: {
-              maxTicksLimit: 7,
+              maxTicksLimit: Math.max(7, Math.floor(anchoMinimo / 72)),
               maxRotation: 0,
               color: () => colorTemaMapTaos("--chart-axis-text"),
               callback: indice => fechaCorta.format(new Date(fechas[indice]))
@@ -18068,12 +18113,13 @@ function configurarEvolucionVersus(jugadores, partidas) {
           },
           y: {
             suggestedMax: 1000,
-            grid: { color: () => colorTemaMapTaos("--chart-grid") },
-            ticks: { color: () => colorTemaMapTaos("--chart-axis-text") }
+            grid: { color: () => colorTemaMapTaos("--chart-grid"), drawTicks: false },
+            ticks: { display: false }
           }
         }
       }
     });
+    desplazable.scrollLeft = desplazable.scrollWidth;
   }
 
   selector.addEventListener("click", evento => {
@@ -18209,8 +18255,13 @@ function dibujarVersus(jugadores, datos) {
       <p class="versus-evolucion-mes" aria-live="polite" hidden></p>
       <ul class="versus-evolucion-leyenda" aria-label="Jugadores"></ul>
       <p class="versus-estado versus-evolucion-estado" role="status" hidden></p>
-      <div class="versus-evolucion-lienzo">
-        <canvas id="evolutionChartVersus" role="img"></canvas>
+      <div class="versus-evolucion-marco">
+        <div class="versus-evolucion-eje" aria-hidden="true"></div>
+        <div class="versus-evolucion-scroll" role="region" aria-label="Gráfica desplazable por fechas" tabindex="0">
+          <div class="versus-evolucion-lienzo">
+            <canvas id="evolutionChartVersus" role="img"></canvas>
+          </div>
+        </div>
       </div>
     </section>
   `;
