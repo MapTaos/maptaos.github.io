@@ -1641,7 +1641,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
     .versus-evolucion-lienzo {
       position: relative;
-      height: clamp(210px, 42vw, 270px);
+      height: clamp(360px, 52vw, 480px);
     }
 
     .versus-solo-lector {
@@ -18037,9 +18037,9 @@ function configurarEvolucionVersus(jugadores, partidas) {
           backgroundColor: () => colorTemaMapTaos(colores[i]),
           borderDash: i ? [6, 3] : [],
           pointStyle: i ? "rectRot" : "circle",
-          borderWidth: 2,
-          pointRadius: fechas.length > 100 && fechasPorJugador[i].length > 1 ? 1 : 2,
-          pointHoverRadius: 4,
+          borderWidth: 1.25,
+          pointRadius: fechas.length > 100 && fechasPorJugador[i].length > 1 ? 0.75 : 1.25,
+          pointHoverRadius: 3,
           spanGaps: true,
           tension: 0.25
         }))
