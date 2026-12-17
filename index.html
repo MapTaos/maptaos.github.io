@@ -1702,6 +1702,44 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       height: clamp(360px, 52vw, 480px);
     }
 
+.jornada-difuminado {
+  display:inline-block;
+  vertical-align:middle;
+  width:29px;
+  height:8px;
+  background:var(--text-muted);
+  opacity:.55;
+  filter:blur(3px);
+  border-radius:4px;
+}
+
+.jornada-difuminado.jornada-marca-total { width:42px; }
+.jornada-difuminado.jornada-marca-ronda { width:23px; }
+.jornada-aviso { font-size:12px; color:var(--text-muted); margin:0 0 9px; }
+.jornada-fila-protegida {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:6px 12px;
+  padding:10px 0;
+  border-bottom:1px solid var(--ranking-row-line, var(--divider));
+}
+.jornada-fila-protegida strong { overflow-wrap:anywhere; }
+.jornada-fila-mes { grid-template-columns:30px minmax(0,1fr) auto; }
+.jornada-posicion { text-align:center; font-variant-numeric:tabular-nums; }
+.jornada-parciales-protegidos { grid-column:1 / -1; display:flex; align-items:center; gap:9px; min-height:12px; }
+.jornada-fila-mes .jornada-parciales-protegidos { grid-column:2 / -1; }
+.jornada-fila-protegida .jornada-perfil {
+  justify-self:start;
+  width:auto;
+  margin:0;
+  padding:0;
+  text-align:left;
+  color:inherit;
+  background:transparent;
+}
+#btnMasRankings[aria-disabled="true"] { opacity:.66; }
+
     .versus-solo-lector {
       position: absolute;
       width: 1px;
@@ -2852,6 +2890,12 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       automáticamente. Al pulsar “Cerrar aviso” quedará marcado como visto, pero podrás
       consultarlo de nuevo pulsando 📢.
     </p>
+
+    <p>
+      💬 <strong>Problemas y sugerencias.</strong> En tu perfil, pulsa «Reportar un problema o sugerencia» para escribir al administrador de MapTaos.
+      Solo tú y el administrador podéis ver la conversación. Para eliminarla, pulsa «Borrar conversación» y confirma.
+      Se borrarán todos los mensajes para ambos. La acción es definitiva.
+    </p>
     
     <!-- PUNTUACIONES Y ESTADÍSTICAS -->
     
@@ -3395,6 +3439,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 <button
   type="button"
   id="btnMasRankings"
+  aria-disabled="true"
   style="white-space:nowrap;"
 >
   ☰ Más
@@ -5859,7 +5904,8 @@ if (resultadoPendiente.tieneBanderas) {
     }
 
 
-    await cargarRankingHoy();
+    const jornadaGuardada = await consultarEstadoJornada(true);
+    await cargarRankingHoy(jornadaGuardada);
     await cargarRankingMensual();
     await cargarRankingRachas();
     await cargarTop20General();
@@ -5978,6 +6024,152 @@ function banderaACodigo(bandera) {
 
   
 
+const mensajeJornadaBloqueada = "Guarda tu partida para ver los resultados de hoy.";
+let estadoJornada = null;
+let consultaEstadoJornada = null;
+
+function jornadaDesbloqueada() {
+  return estadoJornada?.fecha === fechaMadridISO() && estadoJornada.ha_jugado === true;
+}
+
+async function consultarEstadoJornada(trasGuardar = false) {
+  if (consultaEstadoJornada) {
+    if (!trasGuardar) return consultaEstadoJornada;
+    await consultaEstadoJornada;
+  }
+  consultaEstadoJornada = (async () => {
+    try {
+      const { data, error } = await supabaseClient.rpc("maptaos_estado_jornada");
+      if (error || data?.fecha !== fechaMadridISO()) return null;
+      estadoJornada = data;
+      document.getElementById("btnMasRankings").setAttribute("aria-disabled", String(!jornadaDesbloqueada()));
+      return data;
+    } catch (error) {
+      console.error("Error comprobando la jornada en MapTaos:", error);
+      return null;
+    }
+  })();
+  try {
+    return await consultaEstadoJornada;
+  } finally {
+    consultaEstadoJornada = null;
+  }
+}
+
+function marcadorJornada(tipo = "") {
+  const marca = document.createElement("span");
+  marca.className = "jornada-difuminado";
+  if (tipo) marca.classList.add(tipo);
+  marca.setAttribute("role", "img");
+  marca.setAttribute("aria-label", "Oculto hasta guardar la partida");
+  return marca;
+}
+
+function filaJornadaProtegida(jugador, mensual = false) {
+  const fila = document.createElement("div");
+  fila.className = mensual ? "jornada-fila-protegida jornada-fila-mes" : "jornada-fila-protegida";
+  if (mensual) {
+    const posicion = document.createElement("span");
+    posicion.className = "jornada-posicion";
+    posicion.textContent = ["🥇", "🥈", "🥉"][jugador.posicion - 1] || String(jugador.posicion);
+    fila.append(posicion);
+  }
+  const nombre = document.createElement("strong");
+  nombre.textContent = jugador.nombre;
+  nombre.className = claseNombreJugador(jugador.jugador_id);
+  if (String(jugador.jugador_id) === String(jugadorActual?.id)) {
+    const perfil = document.createElement("button");
+    perfil.type = "button";
+    perfil.className = "jornada-perfil";
+    perfil.append(nombre);
+    perfil.addEventListener("click", () => abrirPerfilJugador(jugador.jugador_id, jugador.nombre));
+    fila.append(perfil);
+  } else {
+    fila.append(nombre);
+  }
+  const parcial = document.createElement("div");
+  parcial.className = "jornada-parciales-protegidos";
+  if (mensual) {
+    parcial.append("📊 ", marcadorJornada());
+  } else {
+    for (let ronda = 0; ronda < 5; ronda++) parcial.append(marcadorJornada("jornada-marca-ronda"));
+  }
+  fila.append(marcadorJornada("jornada-marca-total"), parcial);
+  return fila;
+}
+
+function mostrarHoyProtegido(estado) {
+  const contenedor = document.getElementById("rankingHoy");
+  document.getElementById("contadorJugadoresHoy").textContent =
+    estado ? `${estado.jugadores.length}/${estado.total}` : "—";
+  document.getElementById("mediaJugadoresHoy").replaceChildren(marcadorJornada());
+  document.getElementById("diferenciaJugadoresHoy").replaceChildren(marcadorJornada());
+  const medias = document.getElementById("mediasRondasHoy");
+  medias.classList.add("hidden");
+  medias.replaceChildren();
+  const aviso = document.createElement("p");
+  aviso.className = "jornada-aviso";
+  aviso.textContent = estado ? mensajeJornadaBloqueada : "No se pudo consultar la jornada. Pulsa «Actual» para intentarlo de nuevo.";
+  const jugadores = [...(estado?.jugadores || [])]
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" }));
+  contenedor.replaceChildren(aviso, ...jugadores.map(jugador => filaJornadaProtegida(jugador)));
+}
+
+async function mostrarMesProtegido(contenedor) {
+  document.getElementById("diferenciaMes").replaceChildren(marcadorJornada());
+  const aviso = document.createElement("p");
+  aviso.className = "jornada-aviso";
+  aviso.textContent = mensajeJornadaBloqueada;
+  contenedor.replaceChildren(aviso);
+  const { data, error } = await supabaseClient.rpc("maptaos_posiciones_mes");
+  if (desplazamientoMes !== 0 || jornadaDesbloqueada() || !contenedor.contains(aviso)) return;
+  if (error) {
+    aviso.textContent = "No se pudo cargar la clasificación mensual.";
+    return;
+  }
+  contenedor.append(...(data || []).map(jugador => filaJornadaProtegida(jugador, true)));
+}
+
+async function actualizarAccesoJornada() {
+  if (document.hidden || !jugadorActual?.password_configurada || jugadorRecuperacion) return;
+  const anterior = estadoJornada;
+  const nuevo = await consultarEstadoJornada();
+  if (!nuevo) return;
+  if (anterior?.fecha === nuevo.fecha && anterior.ha_jugado === nuevo.ha_jugado) {
+    if (!jornadaDesbloqueada()) {
+      if (seccionInicioActiva === "hoy" && desplazamientoDia === 0) mostrarHoyProtegido(nuevo);
+      if (seccionInicioActiva === "mes" && desplazamientoMes === 0) await cargarRankingMensual();
+    }
+    return;
+  }
+
+  if (!jornadaDesbloqueada()) {
+    if (history.state?.maptaosVista === "perfil" &&
+        String(jugadorDistribucionActual) !== String(jugadorActual.id)) {
+      history.replaceState(null, "");
+      volverDesdePerfil();
+    }
+    menuMasRankings.classList.add("hidden");
+    if (history.state?.maptaosVista === "mas") {
+      history.replaceState(null, "");
+      navegacionMasActiva = false;
+    }
+    if (!["hoy", "mes", "continentes"].includes(seccionInicioActiva)) {
+      mostrarSeccionInicio("hoy");
+      return;
+    }
+  }
+  if (seccionInicioActiva === "hoy") await cargarRankingHoy(nuevo);
+  if (seccionInicioActiva === "mes") await cargarRankingMensual();
+  if (seccionInicioActiva === "continentes") await cargarRankingContinentes();
+}
+
+document.addEventListener("visibilitychange", actualizarAccesoJornada);
+setInterval(() => {
+  if (estadoJornada?.fecha !== fechaMadridISO()) void actualizarAccesoJornada();
+}, 30000);
+
+
 let desplazamientoDia = 0;
   
 function mostrarDiferenciaPuntuaciones(id, valores) {
@@ -5995,7 +6187,7 @@ function mostrarDiferenciaPuntuaciones(id, valores) {
   }
 }
 
-async function cargarRankingHoy() {
+async function cargarRankingHoy(estadoConfirmado) {
 
   const rankingHoy =
     document.getElementById("rankingHoy");
@@ -6047,7 +6239,17 @@ if (btnDiaSiguiente) {
   btnDiaSiguiente.disabled =
     desplazamientoDia === 0;
 }
-  
+
+  if (hoy === fechaActual && !jornadaDesbloqueada()) {
+    mostrarHoyProtegido(estadoJornada?.fecha === hoy ? estadoJornada : null);
+    const estado = estadoConfirmado || await consultarEstadoJornada();
+    if (desplazamientoDia !== 0 || fechaMadridISO() !== hoy) return;
+    if (!jornadaDesbloqueada()) {
+      mostrarHoyProtegido(estado || (estadoJornada?.fecha === hoy ? estadoJornada : null));
+      return;
+    }
+  }
+
   const {
     data,
     error
@@ -6905,6 +7107,11 @@ if (btnMesAnterior) {
     mesActual + desplazamientoMes <= mesMinimo;
 }
     
+  if (desplazamientoMes === 0 && !jornadaDesbloqueada()) {
+    await mostrarMesProtegido(rankingMensual);
+    return;
+  }
+
   const {
     data: actual,
     error: errorActual
@@ -9433,6 +9640,10 @@ async function cargarRankingContinentes() {
   if (tituloContinentes) {
     tituloContinentes.textContent =
       `🌍 Continentes · ${nombresMesesCompletos[mes - 1]} ${anio}`;
+  }
+  if (desplazamientoMesContinentes === 0 && !jornadaDesbloqueada()) {
+    contenedor.textContent = mensajeJornadaBloqueada;
+    return;
   }
   const { data, error } =
     await supabaseClient
@@ -13556,6 +13767,11 @@ function resumenContinentes(filas, continentes, idBase) {
 }
 
 async function abrirPerfilJugador(jugadorId, nombre) {
+  const esPerfilPropio = String(jugadorId) === String(jugadorActual?.id);
+  if (!esPerfilPropio && !jornadaDesbloqueada()) {
+    mostrarMensaje(mensajeJornadaBloqueada, "error");
+    return;
+  }
 
   const appView =
     document.getElementById("appView");
@@ -13575,6 +13791,14 @@ async function abrirPerfilJugador(jugadorId, nombre) {
   document.getElementById("btnReportarProblema").hidden = Boolean(jugadorActual.es_admin);
 
   profileName.textContent = nombre;
+
+  function mostrarVistaPerfilJugador() {
+    if (!esPerfilPropio && !jornadaDesbloqueada()) return false;
+    history.pushState({ maptaosVista: "perfil" }, "", window.location.href);
+    appView.classList.add("hidden");
+    profileView.classList.remove("hidden");
+    return true;
+  }
 
   profileContent.innerHTML =
     "Cargando estadísticas...";
@@ -13720,6 +13944,7 @@ if (error) {
 if (!resultados || resultados.length === 0) {
     profileContent.innerHTML =
         "Este jugador todavía no tiene resultados.";
+    mostrarVistaPerfilJugador();
     return;
 }
   
@@ -13782,7 +14007,9 @@ const mediaMesPerfil = filaMesJugador && Number(filaMesJugador.dias_jugados) > 0
       Number(filaMesJugador.puntos) /
       Number(filaMesJugador.dias_jugados)
     )
-  : null;
+  : esPerfilPropio && resultadosMes.length
+    ? Math.round(resultadosMes.reduce((suma, fila) => suma + Number(fila.final_score), 0) / resultadosMes.length)
+    : null;
 
 const puestoMesPerfil = filaMesJugador?.posicion ?? null;
 
@@ -14783,16 +15010,7 @@ actualizarPerfil100();
 
 // FIN SELECTOR MENSUAL / TOTAL RONDAS DE 100 DEL PERFIL
   
- // Registrar el perfil en el historial del navegador
-history.pushState(
-  { maptaosVista: "perfil" },
-    "",
-    window.location.href
-  );
-
-// Mostrar el perfil
-appView.classList.add("hidden");
-profileView.classList.remove("hidden");
+if (!mostrarVistaPerfilJugador()) return;
   
   const scrollMensual = profileContent.querySelector(".perfil-media-scroll");
   if (scrollMensual) {
@@ -17067,16 +17285,16 @@ async function cargarAdminPendientesHoy() {
   lista.replaceChildren();
 
   try {
-    const [jugadores, resultados] = await Promise.all([
+    const [jugadores, jornada] = await Promise.all([
       obtenerFilasPaginadas(() => supabaseClient.from("jugadores")
         .select("id, alias, nombre, fecha_alta, fecha_baja")
         .eq("activo", true).order("id")),
-      obtenerFilasPaginadas(() => supabaseClient.from("resultados")
-        .select("jugador_id").eq("fecha", hoy).order("jugador_id"))
+      consultarEstadoJornada()
     ]);
     if (consulta !== consultaAdminPendientesHoy || vistaAdminVisible !== "pendientesHoy") return;
 
-    const hanJugado = new Set(resultados.map(resultado => String(resultado.jugador_id)));
+    if (!jornada) throw new Error("No se pudo comprobar la jornada.");
+    const hanJugado = new Set(jornada.jugadores.map(resultado => String(resultado.jugador_id)));
     const pendientes = jugadores.filter(jugador =>
       (!jugador.fecha_alta || jugador.fecha_alta <= hoy) &&
       (!jugador.fecha_baja || jugador.fecha_baja > hoy) &&
@@ -17458,6 +17676,7 @@ let seccionAlSalirDeMas = null;
   
 function mostrarSeccionInicio(seccion) {
   const esSeccionPrincipal = ["hoy", "mes", "continentes"].includes(seccion);
+  if (!esSeccionPrincipal && !jornadaDesbloqueada()) return;
   if (esSeccionPrincipal && history.state?.maptaosVista === "mas") {
     seccionAlSalirDeMas = seccion;
     history.back();
@@ -17587,7 +17806,16 @@ const btnMasRankings =
 const menuMasRankings =
   document.getElementById("menuMasRankings");
 
+menuMasRankings.addEventListener("click", evento => {
+  if (jornadaDesbloqueada()) return;
+  evento.stopPropagation();
+  evento.preventDefault();
+  menuMasRankings.classList.add("hidden");
+  mostrarMensaje(mensajeJornadaBloqueada, "error");
+}, true);
+
 function mostrarMenuMas() {
+  if (!jornadaDesbloqueada()) return;
   document.getElementById("menuMedalleroContinentes")?.classList.add("hidden");
   menuMasRankings.classList.remove("hidden");
 
@@ -17603,7 +17831,14 @@ function mostrarMenuMas() {
   btnMasRankings.style.border = "1px solid var(--selected-border)";
 }
 
-btnMasRankings.addEventListener("click", () => {
+btnMasRankings.addEventListener("click", async () => {
+  if (!jornadaDesbloqueada()) {
+    await consultarEstadoJornada();
+    if (!jornadaDesbloqueada()) {
+      mostrarMensaje(mensajeJornadaBloqueada, "error");
+      return;
+    }
+  }
   if (menuMasRankings.classList.contains("hidden")) {
     if (history.state?.maptaosVista !== "mas") {
       history.pushState({ maptaosVista: "mas" }, "");
@@ -18562,6 +18797,7 @@ async function iniciarApp() {
     return;
   }
 
+  const jornadaInicial = await consultarEstadoJornada();
   mostrarApp();
   mensajeriaMapTaos.resetViewer(jugadorActual.id, Boolean(jugadorActual.es_admin));
   actualizarMensajeriaMapTaos();
@@ -18581,7 +18817,7 @@ async function iniciarApp() {
   }
   mostrarSeccionInicio("hoy");
   infoCard.classList.toggle("hidden", !mostrarInfoAlIniciar);
-  await cargarRankingHoy();
+  await cargarRankingHoy(jornadaInicial);
   
 }
   
