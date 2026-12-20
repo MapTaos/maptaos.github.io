@@ -1689,19 +1689,94 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       border-top: 2px dashed var(--chart-versus-b);
     }
 
+    .versus-leyenda-puestos {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      text-align: center;
+    }
+
     .versus-leyenda-puestos li::before {
-      width: 7px;
+      width: 10px;
       height: 7px;
       border: 0;
-      border-radius: 50%;
+      border-radius: 2px;
       background: var(--chart-versus-a);
     }
 
     .versus-leyenda-puestos li + li::before {
       border: 0;
-      border-radius: 0;
       background: var(--chart-versus-b);
-      transform: rotate(45deg);
+    }
+
+    .versus-piramide {
+      margin-inline: -4px;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .versus-piramide-escala,
+    .versus-piramide-fila > summary {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 32px minmax(0, 1fr);
+      align-items: center;
+      min-height: 22px;
+      text-align: center;
+    }
+
+    .versus-piramide-escala {
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .versus-piramide-escala span:nth-child(2) {
+      font-size: 10px;
+    }
+
+    .versus-piramide-fila[data-podio] {
+      background: var(--chart-podio);
+    }
+
+    .versus-piramide-fila > summary {
+      cursor: pointer;
+    }
+
+    .versus-piramide-fila > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .versus-piramide-fila > summary:focus-visible {
+      outline: 2px solid var(--text-link);
+      outline-offset: -2px;
+    }
+
+    .versus-piramide-lado {
+      display: flex;
+      height: 10px;
+    }
+
+    .versus-piramide-lado:first-child {
+      justify-content: flex-end;
+    }
+
+    .versus-piramide-barra {
+      width: var(--ancho-barra);
+      min-width: 1px;
+      border-radius: 2px;
+      background: var(--chart-versus-a);
+    }
+
+    .versus-piramide-lado:last-child .versus-piramide-barra {
+      background: var(--chart-versus-b);
+    }
+
+    .versus-piramide-detalle {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin: 0;
+      padding: 5px 2px 6px;
+      text-align: center;
+      background: var(--surface-subtle);
     }
 
     .versus-evolucion-marco {
@@ -18368,6 +18443,52 @@ function resultadosJugadorVersus(jugador, datos) {
 
 const versusNombresPaises = new Intl.DisplayNames(["es"], { type: "region" });
 
+function dibujarPiramidePuestos(contenedor, jugadores, puestosPorJugador, totalJugadores) {
+  const totales = puestosPorJugador.map(puestos => puestos.length);
+  const usarPorcentajes = totales[0] !== totales[1];
+  const frecuencias = puestosPorJugador.map(puestos => {
+    const recuento = new Map();
+    for (const puesto of puestos) recuento.set(puesto, (recuento.get(puesto) ?? 0) + 1);
+    return recuento;
+  });
+  const ultimoPuesto = Math.max(totalJugadores, ...frecuencias.flatMap(recuento => [...recuento.keys()]));
+  const filas = Array.from({ length: ultimoPuesto }, (_, i) => {
+    const recuentos = frecuencias.map(frecuencia => frecuencia.get(i + 1) ?? 0);
+    const porcentajes = recuentos.map((cantidad, lado) => totales[lado] ? 100 * cantidad / totales[lado] : 0);
+    return { puesto: i + 1, recuentos, porcentajes, valores: usarPorcentajes ? porcentajes : recuentos };
+  });
+  const maximo = Math.ceil(Math.max(1, ...filas.flatMap(({ valores }) => valores)));
+  const etiquetaMaximo = usarPorcentajes
+    ? porcentajeTextoPerfil(maximo)
+    : `${versusNumero.format(maximo)} ${maximo === 1 ? "partida" : "partidas"}`;
+  contenedor.innerHTML = `
+    <div class="versus-piramide-escala">
+      <span>${etiquetaMaximo}</span><span>Puesto</span><span>${etiquetaMaximo}</span>
+    </div>
+    ${filas.map(({ puesto, recuentos, porcentajes, valores }) => `
+      <details class="versus-piramide-fila" name="versus-piramide-puestos" ${puesto <= 3 ? "data-podio" : ""}>
+        <summary>
+          <span class="versus-piramide-lado" aria-hidden="true">${barra(valores[0])}</span>
+          <span>${puesto}.º</span>
+          <span class="versus-piramide-lado" aria-hidden="true">${barra(valores[1])}</span>
+        </summary>
+        <p class="versus-piramide-detalle">
+          ${recuentos.map((cantidad, lado) => `<span>${versusNumero.format(cantidad)} ${cantidad === 1 ? "partida" : "partidas"} · ${porcentajeTextoPerfil(porcentajes[lado])}</span>`).join("")}
+        </p>
+      </details>
+    `).join("")}
+  `;
+  contenedor.querySelectorAll(".versus-piramide-fila").forEach((fila, i) => {
+    const detalle = [...fila.querySelector(".versus-piramide-detalle").children]
+      .map((celda, lado) => `${jugadores[lado].nombreVisible}: ${celda.textContent}`);
+    fila.querySelector("summary").setAttribute("aria-label", `Puesto ${i + 1}. ${detalle.join(". ")}`);
+  });
+
+  function barra(valor) {
+    return valor ? `<span class="versus-piramide-barra" style="--ancho-barra:${100 * valor / maximo}%"></span>` : "";
+  }
+}
+
 function configurarEvolucionVersus(jugadores, partidas) {
   const panel = versusComparacion.querySelector(".versus-evolucion");
   const selector = panel.querySelector("#selectorEvolucionVersus");
@@ -18378,6 +18499,7 @@ function configurarEvolucionVersus(jugadores, partidas) {
   const leyenda = panel.querySelector(".versus-evolucion-leyenda");
   const estado = panel.querySelector(".versus-evolucion-estado");
   const marco = panel.querySelector(".versus-evolucion-marco");
+  const piramide = panel.querySelector(".versus-piramide");
   const canvas = marco.querySelector("canvas");
   const fechaCorta = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "numeric", timeZone: "UTC" });
   const fechaCompleta = new Intl.DateTimeFormat("es-ES", { dateStyle: "long", timeZone: "UTC" });
@@ -18400,6 +18522,7 @@ function configurarEvolucionVersus(jugadores, partidas) {
     const verPuesto = metrica === "puesto";
     window.Chart?.getChart(canvas)?.destroy();
     podio.hidden = true;
+    piramide.hidden = true;
     const rango = obtenerPeriodoDistribucion(periodo, mes);
     const mensual = periodo === "mes";
     tituloMes.hidden = navegacion.hidden = !mensual;
@@ -18418,7 +18541,7 @@ function configurarEvolucionVersus(jugadores, partidas) {
     }
 
     let series = puntuaciones;
-    if (verPuesto && window.Chart && puntuaciones.some(serie => serie.size)) {
+    if (verPuesto && puntuaciones.some(serie => serie.size)) {
       marco.hidden = true;
       estado.hidden = false;
       estado.textContent = "Cargando puestos…";
@@ -18456,16 +18579,25 @@ function configurarEvolucionVersus(jugadores, partidas) {
       .filter(fecha => fecha >= rango.fechaInicio && fecha <= rango.fechaFin));
     const fechasJugadas = fechasPorJugador.flat().sort();
     const hayDatos = Boolean(fechasJugadas.length);
-    marco.hidden = !hayDatos || !window.Chart;
-    estado.hidden = !marco.hidden;
+    marco.hidden = verPuesto || !hayDatos || !window.Chart;
+    estado.hidden = hayDatos && (verPuesto || Boolean(window.Chart));
     const sinDatos = verPuesto ? "puestos" : "partidas";
     estado.textContent = hayDatos ? "No se pudo cargar la gráfica." : `No hay ${sinDatos} en el período seleccionado.`;
     leyenda.classList.toggle("versus-leyenda-puestos", verPuesto);
     leyenda.replaceChildren(...jugadores.map(({ nombreVisible }, i) => {
       const item = document.createElement("li");
-      item.textContent = nombreVisible + (fechasPorJugador[i].length ? "" : ` (sin ${sinDatos})`);
+      const total = fechasPorJugador[i].length;
+      item.textContent = nombreVisible + (verPuesto
+        ? ` · ${versusNumero.format(total)} ${total === 1 ? "partida" : "partidas"}`
+        : (total ? "" : " (sin partidas)"));
       return item;
     }));
+    if (verPuesto && hayDatos) {
+      const puestos = fechasPorJugador.map((fechas, i) => fechas.map(fecha => series[i].get(fecha)));
+      dibujarPiramidePuestos(piramide, jugadores, puestos, totalJugadores);
+      piramide.hidden = podio.hidden = false;
+      return;
+    }
     if (marco.hidden) return;
 
     const fechas = [];
@@ -18474,12 +18606,10 @@ function configurarEvolucionVersus(jugadores, partidas) {
       fechas.push(new Date(dia).toISOString().slice(0, 10));
     }
     const colores = ["--chart-versus-a", "--chart-versus-b"];
-    canvas.setAttribute("aria-label", `${verPuesto ? "Puestos diarios" : "Puntuaciones diarias"} de ${nombres}`);
-    podio.hidden = !verPuesto;
+    canvas.setAttribute("aria-label", `Puntuaciones diarias de ${nombres}`);
 
     new Chart(canvas, {
       type: "line",
-      plugins: verPuesto ? [bandaPodioEvolucion] : [],
       data: {
         labels: fechas,
         datasets: jugadores.map(({ nombreVisible }, i) => ({
@@ -18490,7 +18620,6 @@ function configurarEvolucionVersus(jugadores, partidas) {
           borderDash: i ? [6, 3] : [],
           pointStyle: i ? "rectRot" : "circle",
           ...estiloSerieEvolucion(fechas.length, fechasPorJugador[i].length),
-          ...(verPuesto ? { showLine: false, pointRadius: radioPuestoEvolucion(fechas.length) } : {}),
           spanGaps: true,
           tension: 0.25
         }))
@@ -18507,7 +18636,7 @@ function configurarEvolucionVersus(jugadores, partidas) {
             title: puntos => fechaCompleta.format(new Date(puntos[0].label)),
             label: punto => {
               const valor = series[punto.datasetIndex].get(punto.label);
-              return `${punto.dataset.label}: ${valor}${verPuesto ? ".º" : " puntos"}`;
+              return `${punto.dataset.label}: ${valor} puntos`;
             }
           } }
         },
@@ -18522,7 +18651,7 @@ function configurarEvolucionVersus(jugadores, partidas) {
               callback: indice => fechaCorta.format(new Date(fechas[indice]))
             }
           },
-          y: ejeVerticalEvolucion(verPuesto, totalJugadores, { suggestedMax: 1000 })
+          y: ejeVerticalEvolucion(false, null, { suggestedMax: 1000 })
         }
       }
     });
@@ -18675,6 +18804,7 @@ function dibujarVersus(jugadores, datos) {
       <div class="versus-evolucion-marco">
         <canvas id="evolutionChartVersus" role="img"></canvas>
       </div>
+      <div class="versus-piramide" role="group" aria-label="Distribución de puestos" hidden></div>
       <p class="evolucion-leyenda-podio" hidden>Puestos de medalla · 1.º a 3.º</p>
     </section>
   `;
