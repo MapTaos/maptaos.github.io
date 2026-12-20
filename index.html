@@ -93,6 +93,7 @@
   --gold-divider: #f3d7a4;
   --chart-trend: #1d4ed8;
   --chart-score: #6495ed;
+  --chart-podio: rgba(215, 164, 52, .16);
   --chart-versus-a: #2563a6;
   --chart-versus-b: #a44c09;
   --chart-mean: #ec4899;
@@ -176,6 +177,7 @@
   --gold-divider: #735c39;
   --chart-trend: #8bb8ff;
   --chart-score: #64e4fa;
+  --chart-podio: rgba(255, 206, 120, .15);
   --chart-versus-a: #64e4fa;
   --chart-versus-b: #ffba62;
   --chart-mean: #ff8bd9;
@@ -686,6 +688,31 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
   background: var(--page);
 }
     
+#selectorMetricaEvolucion {
+  display:flex;
+  gap:4px;
+  margin-bottom:8px;
+}
+
+#selectorMetricaEvolucion button {
+  flex:1;
+  width:auto;
+  margin:0;
+  padding:6px 8px;
+  font-size:13px;
+  background:var(--button-idle);
+  color:var(--text-strong);
+  border:1px solid var(--button-border);
+  border-radius:8px;
+}
+
+#selectorMetricaEvolucion button[aria-pressed="true"] {
+  background:var(--button-selected);
+  color:var(--button-selected-text);
+  border-color:var(--selected-border);
+  font-weight:700;
+}
+
 #chartPeriodSelector {
   display: flex;
   margin-bottom: 18px;
@@ -4523,6 +4550,10 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 <div class="placeholder" style="padding-bottom:8px;">
 
   
+  <div id="selectorMetricaEvolucion" role="group" aria-label="Dato de la gráfica de evolución">
+    <button type="button" data-metrica="puntos" aria-pressed="true">Puntos</button>
+    <button type="button" data-metrica="puesto" aria-pressed="false">Puesto</button>
+  </div>
   <div id="chartPeriodSelector">
     <button type="button" data-periodo="mes">Mes</button>
     <button type="button" data-periodo="6m">6 meses</button>
@@ -13806,6 +13837,9 @@ async function abrirPerfilJugador(jugadorId, nombre) {
   
 jugadorDistribucionActual = jugadorId;
 nombreJugadorDistribucionActual = nombre;
+revisionEvolucionPerfil++;
+posicionesDiariasPerfil = null;
+window.resultadosPerfilActual = [];
   
 inicializarSelectorDistribucion();
   
@@ -13944,7 +13978,7 @@ if (error) {
 if (!resultados || resultados.length === 0) {
     profileContent.innerHTML =
         "Este jugador todavía no tiene resultados.";
-    mostrarVistaPerfilJugador();
+    if (mostrarVistaPerfilJugador()) reiniciarEvolucionPerfil();
     return;
 }
   
@@ -15017,22 +15051,8 @@ if (!mostrarVistaPerfilJugador()) return;
     scrollMensual.scrollLeft = scrollMensual.scrollWidth;
   }
 
-  // Activar "Todo" al entrar en el perfil
-  document.querySelectorAll(
-    "#chartPeriodSelector button"
-  ).forEach(boton => {
-    boton.classList.toggle(
-      "active",
-      boton.dataset.periodo === "todo"
-    );
-  });
-  
-  
-  desplazamientoMesEvolucion = 0;
-  
-  actualizarNavegacionEvolucion();
+  reiniciarEvolucionPerfil();
 
-  
   window.scrollTo(0, 0);
   cargarMedallasPerfil(jugadorId);
   mostrarTop10(top10, rondasPorFecha);
@@ -15956,6 +15976,19 @@ top50.forEach((fila, i) => {
 
   
 let desplazamientoMesEvolucion = 0;
+let revisionEvolucionPerfil = 0;
+let posicionesDiariasPerfil = null;
+
+function reiniciarEvolucionPerfil() {
+  document.querySelectorAll("#chartPeriodSelector button").forEach(boton => {
+    boton.classList.toggle("active", boton.dataset.periodo === "todo");
+  });
+  document.querySelectorAll("#selectorMetricaEvolucion button").forEach(boton => {
+    boton.setAttribute("aria-pressed", String(boton.dataset.metrica === "puntos"));
+  });
+  desplazamientoMesEvolucion = 0;
+  actualizarNavegacionEvolucion();
+}
 
   
 function estiloSerieEvolucion(totalFechas, totalPartidas = totalFechas) {
@@ -15966,13 +15999,13 @@ function estiloSerieEvolucion(totalFechas, totalPartidas = totalFechas) {
   };
 }
 
-function mostrarEvolucion(resultados, periodo) {
-
+async function mostrarEvolucion(resultados, periodo, metrica = "puntos") {
   const contenedor = document.getElementById("profileChart");
-
+  const revision = ++revisionEvolucionPerfil;
   if (!contenedor) return;
 
-  contenedor.innerHTML = "";
+  window.Chart?.getChart("evolutionChart")?.destroy();
+  contenedor.replaceChildren();
 
   if (!resultados || resultados.length === 0) {
     contenedor.innerHTML = "No hay datos para mostrar.";
@@ -16001,7 +16034,7 @@ const tituloMesEvolucion = periodo === "mes" && rango.valido
   : "";
 
   
-const resultadosPeriodo = rango.valido
+let resultadosPeriodo = rango.valido
   ? resultados
       .filter(fila =>
         fila.fecha >= rango.fechaInicio &&
@@ -16012,6 +16045,38 @@ const resultadosPeriodo = rango.valido
       )
   : [];
 
+const verPuesto = metrica === "puesto";
+if (verPuesto && resultadosPeriodo.length) {
+  contenedor.textContent = "Cargando puestos…";
+  const jugadorId = jugadorDistribucionActual;
+  const consulta = posicionesDiariasPerfil ??= obtenerFilasPaginadas(() =>
+    supabaseClient.from("ranking_diario")
+      .select("fecha, posicion")
+      .eq("jugador_id", jugadorId)
+      .gte("fecha", FECHA_INICIO_DISTRIBUCION)
+      .order("fecha", { ascending: true })
+  ).then(filas => new Map(filas.map(fila => [fila.fecha, Number(fila.posicion)])));
+
+  try {
+    const posiciones = await consulta;
+    if (revision !== revisionEvolucionPerfil) return;
+    resultadosPeriodo = resultadosPeriodo.map(fila => ({
+      ...fila, posicion: posiciones.get(fila.fecha)
+    })).filter(fila => Number.isInteger(fila.posicion) && fila.posicion > 0);
+  } catch (error) {
+    if (posicionesDiariasPerfil === consulta) posicionesDiariasPerfil = null;
+    if (revision === revisionEvolucionPerfil) {
+      contenedor.textContent = "No se pudieron cargar los puestos. Pulsa «Puesto» para reintentar.";
+    }
+    return;
+  }
+}
+
+if (verPuesto && !resultadosPeriodo.length) {
+  contenedor.textContent = "No hay puestos para mostrar en este período.";
+  return;
+}
+
 etiquetas = resultadosPeriodo.map(fila => {
   const fecha = new Date(fila.fecha + "T00:00:00");
 
@@ -16021,8 +16086,8 @@ etiquetas = resultadosPeriodo.map(fila => {
   });
 });
 
-puntuaciones = resultadosPeriodo.map(
-  fila => Number(fila.final_score)
+puntuaciones = resultadosPeriodo.map(fila =>
+  verPuesto ? fila.posicion : Number(fila.final_score)
 );
 
 const mediaPeriodo =
@@ -16048,16 +16113,22 @@ contenedor.innerHTML = `
     </div>
   ` : ""}
 
-  <div style="text-align:center; margin-bottom:10px;">
-    <strong>Media del período: ${mediaPeriodo} puntos</strong>
-  </div>
+  ${verPuesto ? "" : `
+    <div style="text-align:center; margin-bottom:10px;">
+      <strong>Media del período: ${mediaPeriodo} puntos</strong>
+    </div>
+  `}
 
-  
 <div style="position:relative;height:170px;width:100%;">
-  <canvas id="evolutionChart"></canvas>
+  <canvas id="evolutionChart" role="img" aria-label="${verPuesto ? "Puesto en la clasificación diaria" : "Evolución de la puntuación diaria"}"></canvas>
 </div>
 
-<div style="
+${verPuesto ? `
+  <div style="text-align:center;margin-top:8px;font-size:12px;color:var(--text-muted);">
+    <span aria-hidden="true" style="display:inline-block;width:14px;height:9px;margin-right:4px;background:var(--chart-podio);"></span>
+    Puestos de medalla · 1.º a 3.º
+  </div>
+` : `<div style="
   display:flex;
   justify-content:center;
   align-items:center;
@@ -16095,7 +16166,7 @@ contenedor.innerHTML = `
     Tendencia
   </span>
 
-</div>
+</div>`}
 
 `;
 
@@ -16108,7 +16179,7 @@ const n = puntuaciones.length;
 
 let tendencia = [];
 
-if (n >= 2) {
+if (!verPuesto && n >= 2) {
   const valores = puntuaciones.map(Number);
 
   const mediaX = (n - 1) / 2;
@@ -16133,13 +16204,23 @@ if (n >= 2) {
   
   new Chart(canvas, {
     type: "line",
-
+    plugins: verPuesto ? [{
+      id: "bandaPodioPerfil",
+      beforeDatasetsDraw({ctx, chartArea, scales}) {
+        const {left, right, top, bottom} = chartArea;
+        const limitePodio = Math.min(bottom, scales.y.getPixelForValue(3.5));
+        ctx.save();
+        ctx.fillStyle = colorTemaMapTaos("--chart-podio");
+        ctx.fillRect(left, top, right - left, Math.max(0, limitePodio - top));
+        ctx.restore();
+      }
+    }] : [],
     data: {
       labels: etiquetas,
 
 datasets: [
   {
-    label: "Final Score",
+    label: verPuesto ? "Puesto" : "Final Score",
     data: puntuaciones,
     borderColor: () => colorTemaMapTaos("--chart-score"),
     backgroundColor: () => colorTemaMapTaos("--chart-score"),
@@ -16148,7 +16229,7 @@ datasets: [
     cubicInterpolationMode: "monotone",
     pointHitRadius: 18,
   },
-  {
+  ...(verPuesto ? [] : [{
     label: "Media",
     data: puntuaciones.map(() => mediaPeriodo),
     borderColor: () => colorTemaMapTaos("--chart-mean"),
@@ -16171,8 +16252,7 @@ datasets: [
     pointHitRadius: 0,
     tension: 0,
     hoverBorderWidth: 1.5
-  }
-
+  }])
 ]
     },
 
@@ -16201,9 +16281,16 @@ plugins: {
     },
     callbacks: {
       title: function(context) {
+        if (verPuesto) {
+          const fecha = resultadosPeriodo[context[0].dataIndex].fecha;
+          return new Intl.DateTimeFormat("es-ES", {
+            day: "numeric", month: "short", timeZone: "UTC"
+          }).format(new Date(fecha));
+        }
         return context[0].label;
       },
       label: function(context) {
+        if (verPuesto) return `Puesto: ${context.parsed.y}.º`;
         if (context.dataset.label.startsWith("Media")) {
           return `Media del período: ${context.parsed.y}`;
         }
@@ -16232,10 +16319,16 @@ plugins: {
       
         y: {
           beginAtZero: false,
+          ...(verPuesto ? { reverse: true, min: 0.5, suggestedMax: 4 } : {}),
           grid: { color: () => colorTemaMapTaos("--chart-grid") },
           ticks: {
             color: () => colorTemaMapTaos("--chart-axis-text"),
-            padding: 0
+            padding: 0,
+            ...(verPuesto ? {
+              precision: 0,
+              includeBounds: false,
+              callback: puesto => Number.isInteger(puesto) ? `${puesto}.º` : ""
+            } : {})
           },
           border: {
             display: false
@@ -16287,9 +16380,20 @@ function actualizarNavegacionEvolucion() {
   }
 
   if (window.resultadosPerfilActual) {
-    mostrarEvolucion(window.resultadosPerfilActual, periodo);
+    const metrica = document.querySelector('#selectorMetricaEvolucion [aria-pressed="true"]')?.dataset.metrica;
+    void mostrarEvolucion(window.resultadosPerfilActual, periodo, metrica);
   }
 }
+
+document.getElementById("selectorMetricaEvolucion").addEventListener("click", evento => {
+  const boton = evento.target.closest("button[data-metrica]");
+  if (!boton) return;
+
+  evento.currentTarget.querySelectorAll("button").forEach(opcion => {
+    opcion.setAttribute("aria-pressed", String(opcion === boton));
+  });
+  actualizarNavegacionEvolucion();
+});
 
 document.getElementById("chartPeriodSelector")
   .addEventListener("click", event => {
