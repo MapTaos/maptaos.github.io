@@ -18368,31 +18368,52 @@ function resultadosJugadorVersus(jugador, datos) {
 
 const versusNombresPaises = new Intl.DisplayNames(["es"], { type: "region" });
 
-const unirPuestosVersus = {
-  id: "unirPuestosVersus",
-  beforeDatasetsDraw(grafica) {
-    const {ctx, chartArea: {left, top, width, height}} = grafica;
-    const primero = grafica.getDatasetMeta(0).data;
-    const segundo = grafica.getDatasetMeta(1).data;
-
+const margenCentralPuestosVersus = 2;
+const podioEnEspejoVersus = {
+  id: "podioEnEspejoVersus",
+  beforeDatasetsDraw({ctx, chartArea: {left, top, width, height}, scales: {y}}) {
     ctx.save();
     ctx.beginPath();
     ctx.rect(left, top, width, height);
     ctx.clip();
-    ctx.beginPath();
-    ctx.strokeStyle = colorTemaMapTaos("--chart-axis-text");
-    ctx.globalAlpha = 0.35;
-    ctx.lineWidth = 0.8;
-    primero.forEach((punto, i) => {
-      const rival = segundo[i];
-      if (punto.skip || rival.skip) return;
-      ctx.moveTo(punto.x, punto.y);
-      ctx.lineTo(rival.x, rival.y);
-    });
-    ctx.stroke();
+    ctx.fillStyle = colorTemaMapTaos("--chart-podio");
+    for (const lado of [1, -1]) {
+      const inicio = y.getPixelForValue(lado * (margenCentralPuestosVersus + 0.5));
+      const fin = y.getPixelForValue(lado * (margenCentralPuestosVersus + 3.5));
+      ctx.fillRect(left, Math.min(inicio, fin), width, Math.abs(fin - inicio));
+    }
     ctx.restore();
   }
 };
+
+function ejePuestosVersus(totalJugadores) {
+  const maximo = Math.max(1, totalJugadores);
+  const limite = margenCentralPuestosVersus + maximo;
+  const paso = Math.max(2, Math.ceil(maximo / 5));
+  const puestos = [1];
+  for (let puesto = paso; puesto <= maximo - paso / 2; puesto += paso) {
+    puestos.push(puesto);
+  }
+  if (maximo > 1) puestos.push(maximo);
+  const marcas = puestos.map(puesto => margenCentralPuestosVersus + puesto);
+
+  return {
+    ...ejeVerticalEvolucion(false),
+    min: -limite,
+    max: limite,
+    afterBuildTicks(eje) {
+      eje.ticks = [...marcas].reverse().map(valor => ({value: -valor}))
+        .concat(marcas.map(value => ({value})));
+    },
+    ticks: {
+      color: () => colorTemaMapTaos("--chart-axis-text"),
+      padding: 2,
+      font: { size: 9 },
+      autoSkip: false,
+      callback: valor => `${Math.abs(valor) - margenCentralPuestosVersus}.º`
+    }
+  };
+}
 
 function configurarEvolucionVersus(jugadores, partidas) {
   const panel = versusComparacion.querySelector(".versus-evolucion");
@@ -18489,7 +18510,8 @@ function configurarEvolucionVersus(jugadores, partidas) {
     leyenda.classList.toggle("versus-leyenda-puestos", verPuesto);
     leyenda.replaceChildren(...jugadores.map(({ nombreVisible }, i) => {
       const item = document.createElement("li");
-      item.textContent = nombreVisible + (fechasPorJugador[i].length ? "" : ` (sin ${sinDatos})`);
+      const lado = verPuesto ? (i === 0 ? " · arriba" : " · abajo") : "";
+      item.textContent = nombreVisible + lado + (fechasPorJugador[i].length ? "" : ` (sin ${sinDatos})`);
       return item;
     }));
     if (marco.hidden) return;
@@ -18500,17 +18522,23 @@ function configurarEvolucionVersus(jugadores, partidas) {
       fechas.push(new Date(dia).toISOString().slice(0, 10));
     }
     const colores = ["--chart-versus-a", "--chart-versus-b"];
-    canvas.setAttribute("aria-label", `${verPuesto ? "Puestos diarios" : "Puntuaciones diarias"} de ${nombres}`);
+    canvas.setAttribute("aria-label", verPuesto
+      ? `Puestos diarios de ${jugadores[0].nombreVisible} arriba y ${jugadores[1].nombreVisible} abajo. El primer puesto es el más cercano a la línea central.`
+      : `Puntuaciones diarias de ${nombres}`);
     podio.hidden = !verPuesto;
 
     new Chart(canvas, {
       type: "line",
-      plugins: verPuesto ? [bandaPodioEvolucion, unirPuestosVersus] : [],
+      plugins: verPuesto ? [podioEnEspejoVersus] : [],
       data: {
         labels: fechas,
         datasets: jugadores.map(({ nombreVisible }, i) => ({
           label: nombreVisible,
-          data: fechas.map(fecha => series[i].get(fecha) ?? null),
+          data: fechas.map(fecha => {
+            const valor = series[i].get(fecha);
+            if (valor == null) return null;
+            return verPuesto ? (i === 0 ? 1 : -1) * (valor + margenCentralPuestosVersus) : valor;
+          }),
           borderColor: () => colorTemaMapTaos(colores[i]),
           backgroundColor: () => colorTemaMapTaos(colores[i]),
           borderDash: i ? [6, 3] : [],
@@ -18531,21 +18559,29 @@ function configurarEvolucionVersus(jugadores, partidas) {
           legend: { display: false },
           tooltip: { callbacks: {
             title: puntos => fechaCompleta.format(new Date(puntos[0].label)),
-            label: punto => `${punto.dataset.label}: ${punto.parsed.y}${verPuesto ? ".º" : " puntos"}`
+            label: punto => {
+              const valor = series[punto.datasetIndex].get(punto.label);
+              return `${punto.dataset.label}: ${valor}${verPuesto ? ".º" : " puntos"}`;
+            }
           } }
         },
         scales: {
           x: {
             grid: { display: false },
+            ...(verPuesto ? {
+              position: { y: 0 },
+              border: { color: () => colorTemaMapTaos("--chart-axis-text") }
+            } : {}),
             ticks: {
               maxTicksLimit: 6,
               font: { size: 10 },
               maxRotation: 0,
+              ...(verPuesto ? { padding: 2 } : {}),
               color: () => colorTemaMapTaos("--chart-axis-text"),
               callback: indice => fechaCorta.format(new Date(fechas[indice]))
             }
           },
-          y: ejeVerticalEvolucion(verPuesto, totalJugadores, { suggestedMax: 1000 })
+          y: verPuesto ? ejePuestosVersus(totalJugadores) : ejeVerticalEvolucion(false, null, { suggestedMax: 1000 })
         }
       }
     });
