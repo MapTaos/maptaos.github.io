@@ -464,6 +464,7 @@ html {
 
 [data-tema="oscuro"] .btn-result,
 [data-tema="oscuro"] #chartPeriodSelector button.active,
+[data-tema="oscuro"] #selectorMetricaEvolucion button[aria-pressed="true"],
 [data-tema="oscuro"] #selectorPeriodoDistribucion button.active {
   box-shadow: inset 0 0 0 1px var(--selected-border);
 }
@@ -694,25 +695,6 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
   margin-bottom:8px;
 }
 
-.selector-metrica-evolucion button {
-  flex:1;
-  width:auto;
-  margin:0;
-  padding:6px 8px;
-  font-size:13px;
-  background:var(--button-idle);
-  color:var(--text-strong);
-  border:1px solid var(--button-border);
-  border-radius:8px;
-}
-
-.selector-metrica-evolucion button[aria-pressed="true"] {
-  background:var(--button-selected);
-  color:var(--button-selected-text);
-  border-color:var(--selected-border);
-  font-weight:700;
-}
-
 #chartPeriodSelector {
   display: flex;
   margin-bottom: 18px;
@@ -752,6 +734,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     }
 
     #chartPeriodSelector button.active,
+    #selectorMetricaEvolucion button[aria-pressed="true"],
     #selectorEvolucionGrupo button.active {
       background: var(--button-active);
       color: var(--button-selected-text);
@@ -999,7 +982,8 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       width: 100%;
     }
 
-      #profileView #chartPeriodSelector button {
+      #profileView #chartPeriodSelector button,
+      #profileView #selectorMetricaEvolucion button {
       flex: 1;
       min-width: 0;
       width: auto;
@@ -1649,6 +1633,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     }
 
     #selectorEvolucionVersus button,
+    #selectorMetricaVersus button,
     .versus-navegacion-evolucion button {
       width: auto;
       margin: 0;
@@ -1660,11 +1645,13 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       border-radius: 8px;
     }
 
-    #selectorEvolucionVersus button {
+    #selectorEvolucionVersus button,
+    #selectorMetricaVersus button {
       flex: 1;
     }
 
-    #selectorEvolucionVersus button.active {
+    #selectorEvolucionVersus button.active,
+    #selectorMetricaVersus button[aria-pressed="true"] {
       background: var(--button-selected);
       color: var(--button-selected-text);
       border-color: var(--selected-border);
@@ -1700,6 +1687,21 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
     .versus-evolucion-leyenda li + li::before {
       border-top: 2px dashed var(--chart-versus-b);
+    }
+
+    .versus-leyenda-puestos li::before {
+      width: 7px;
+      height: 7px;
+      border: 0;
+      border-radius: 50%;
+      background: var(--chart-versus-a);
+    }
+
+    .versus-leyenda-puestos li + li::before {
+      border: 0;
+      border-radius: 0;
+      background: var(--chart-versus-b);
+      transform: rotate(45deg);
     }
 
     .versus-evolucion-marco {
@@ -15978,6 +15980,10 @@ function estiloSerieEvolucion(totalFechas, totalPartidas = totalFechas) {
   };
 }
 
+function radioPuestoEvolucion(totalFechas) {
+  return totalFechas > 100 ? 1.5 : 2.5;
+}
+
 function contarJugadoresVigentes(jugadores, fecha = fechaMadridISO()) {
   return jugadores.filter(({ fecha_alta, fecha_baja }) =>
     (!fecha_alta || fecha_alta <= fecha) && (!fecha_baja || fecha_baja > fecha)
@@ -16236,6 +16242,7 @@ datasets: [
     borderColor: () => colorTemaMapTaos("--chart-score"),
     backgroundColor: () => colorTemaMapTaos("--chart-score"),
     ...estiloSerieEvolucion(puntuaciones.length),
+    ...(verPuesto ? { showLine: false, pointRadius: radioPuestoEvolucion(puntuaciones.length) } : {}),
     tension: 0.40,
     cubicInterpolationMode: "monotone",
     pointHitRadius: 18,
@@ -18361,6 +18368,32 @@ function resultadosJugadorVersus(jugador, datos) {
 
 const versusNombresPaises = new Intl.DisplayNames(["es"], { type: "region" });
 
+const unirPuestosVersus = {
+  id: "unirPuestosVersus",
+  beforeDatasetsDraw(grafica) {
+    const {ctx, chartArea: {left, top, width, height}} = grafica;
+    const primero = grafica.getDatasetMeta(0).data;
+    const segundo = grafica.getDatasetMeta(1).data;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left, top, width, height);
+    ctx.clip();
+    ctx.beginPath();
+    ctx.strokeStyle = colorTemaMapTaos("--chart-axis-text");
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 0.8;
+    primero.forEach((punto, i) => {
+      const rival = segundo[i];
+      if (punto.skip || rival.skip) return;
+      ctx.moveTo(punto.x, punto.y);
+      ctx.lineTo(rival.x, rival.y);
+    });
+    ctx.stroke();
+    ctx.restore();
+  }
+};
+
 function configurarEvolucionVersus(jugadores, partidas) {
   const panel = versusComparacion.querySelector(".versus-evolucion");
   const selector = panel.querySelector("#selectorEvolucionVersus");
@@ -18453,6 +18486,7 @@ function configurarEvolucionVersus(jugadores, partidas) {
     estado.hidden = !marco.hidden;
     const sinDatos = verPuesto ? "puestos" : "partidas";
     estado.textContent = hayDatos ? "No se pudo cargar la gráfica." : `No hay ${sinDatos} en el período seleccionado.`;
+    leyenda.classList.toggle("versus-leyenda-puestos", verPuesto);
     leyenda.replaceChildren(...jugadores.map(({ nombreVisible }, i) => {
       const item = document.createElement("li");
       item.textContent = nombreVisible + (fechasPorJugador[i].length ? "" : ` (sin ${sinDatos})`);
@@ -18471,7 +18505,7 @@ function configurarEvolucionVersus(jugadores, partidas) {
 
     new Chart(canvas, {
       type: "line",
-      plugins: verPuesto ? [bandaPodioEvolucion] : [],
+      plugins: verPuesto ? [bandaPodioEvolucion, unirPuestosVersus] : [],
       data: {
         labels: fechas,
         datasets: jugadores.map(({ nombreVisible }, i) => ({
@@ -18482,6 +18516,7 @@ function configurarEvolucionVersus(jugadores, partidas) {
           borderDash: i ? [6, 3] : [],
           pointStyle: i ? "rectRot" : "circle",
           ...estiloSerieEvolucion(fechas.length, fechasPorJugador[i].length),
+          ...(verPuesto ? { showLine: false, pointRadius: radioPuestoEvolucion(fechas.length) } : {}),
           spanGaps: true,
           tension: 0.25
         }))
