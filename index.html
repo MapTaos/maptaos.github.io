@@ -1751,7 +1751,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
     .versus-piramide-lado {
       display: flex;
-      height: 10px;
+      height: 16px;
     }
 
     .versus-piramide-lado:first-child {
@@ -1759,13 +1759,21 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     }
 
     .versus-piramide-barra {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      box-sizing: border-box;
       width: var(--ancho-barra);
-      min-width: 1px;
+      min-width: max-content;
+      padding-inline: 3px;
       border-radius: 2px;
       background: var(--chart-versus-a);
+      color: var(--button-selected-text);
+      font-weight: 700;
     }
 
     .versus-piramide-lado:last-child .versus-piramide-barra {
+      justify-content: flex-start;
       background: var(--chart-versus-b);
     }
 
@@ -18468,9 +18476,9 @@ function dibujarPiramidePuestos(contenedor, jugadores, puestosPorJugador, totalJ
     ${filas.map(({ puesto, recuentos, porcentajes, valores }) => `
       <details class="versus-piramide-fila" name="versus-piramide-puestos" ${puesto <= 3 ? "data-podio" : ""}>
         <summary>
-          <span class="versus-piramide-lado" aria-hidden="true">${barra(valores[0])}</span>
+          <span class="versus-piramide-lado" aria-hidden="true">${barra(valores[0], recuentos[0])}</span>
           <span>${puesto}.º</span>
-          <span class="versus-piramide-lado" aria-hidden="true">${barra(valores[1])}</span>
+          <span class="versus-piramide-lado" aria-hidden="true">${barra(valores[1], recuentos[1])}</span>
         </summary>
         <p class="versus-piramide-detalle">
           ${recuentos.map((cantidad, lado) => `<span>${versusNumero.format(cantidad)} ${cantidad === 1 ? "partida" : "partidas"} · ${porcentajeTextoPerfil(porcentajes[lado])}</span>`).join("")}
@@ -18484,8 +18492,10 @@ function dibujarPiramidePuestos(contenedor, jugadores, puestosPorJugador, totalJ
     fila.querySelector("summary").setAttribute("aria-label", `Puesto ${i + 1}. ${detalle.join(". ")}`);
   });
 
-  function barra(valor) {
-    return valor ? `<span class="versus-piramide-barra" style="--ancho-barra:${100 * valor / maximo}%"></span>` : "";
+  function barra(valor, recuento) {
+    return recuento
+      ? `<span class="versus-piramide-barra" style="--ancho-barra:${100 * valor / maximo}%">${versusNumero.format(recuento)}</span>`
+      : "";
   }
 }
 
