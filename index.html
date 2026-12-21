@@ -1248,11 +1248,6 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     }
 
     .perfil-media-con-puesto {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 25px;
-    }
-
-    .perfil-media-con-puesto .perfil-media-barras {
       position: relative;
     }
 
@@ -1263,19 +1258,6 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       transform: translateX(-50%);
       overflow: visible;
       color: var(--chart-versus-b);
-    }
-
-    .perfil-media-puesto-eje {
-      position: relative;
-      margin-top: 6px;
-      color: var(--chart-versus-b);
-      font-size: 10px;
-    }
-
-    .perfil-media-puesto-eje span {
-      position: absolute;
-      right: 0;
-      transform: translateY(-50%);
     }
 
     .perfil-media-puesto-leyenda {
@@ -1646,6 +1628,15 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       text-align: left;
     }
 
+    .versus-meses-puesto,
+    .versus-meses caption small {
+      display: block;
+      margin-top: 3px;
+      font-size: 10px;
+      font-weight: normal;
+      color: var(--text-muted);
+    }
+
     .versus-extremos {
       font-size: 11px;
     }
@@ -1736,7 +1727,20 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     .versus-leyenda-puestos {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-block: 14px;
       text-align: center;
+    }
+
+    .versus-leyenda-puestos li {
+      padding: 9px 5px;
+      background: var(--panel);
+      border-radius: 8px;
+    }
+
+    .versus-leyenda-puestos-dato {
+      display: block;
+      margin-top: 5px;
     }
 
     .versus-leyenda-puestos li::before {
@@ -13843,11 +13847,12 @@ function graficaMediaMensual(resultados, puestosMensuales) {
   const tramos = puntos.map((punto, i) => punto
     ? `${puntos[i - 1] ? "L" : "M"}${punto.x} ${punto.y}`
     : "").join(" ");
-  const marcasPuesto = [1, 5, 10, 15, 20, maximoPuesto];
-
-  const barras = `
+  return `
+      ${tienePuestos ? `
+        <div class="perfil-media-puesto-leyenda"><span>Puntuación media</span><span>╌● Puesto final</span></div>
+      ` : ""}
       <div class="perfil-media-scroll">
-        <div class="perfil-media-barras">
+        <div class="perfil-media-barras${tienePuestos ? " perfil-media-con-puesto" : ""}">
           ${columnas.map(mes => barraEstadisticaPerfil({
             etiqueta: mes.etiqueta,
             anio: mes.anio,
@@ -13869,15 +13874,6 @@ function graficaMediaMensual(resultados, puestosMensuales) {
         </div>
       </div>
   `;
-  return tienePuestos ? `
-    <div class="perfil-media-puesto-leyenda"><span>Puntuación media</span><span>╌● Puesto final</span></div>
-    <div class="perfil-media-con-puesto">
-      ${barras}
-      <div class="perfil-media-puesto-eje" aria-hidden="true">
-        ${marcasPuesto.map(puesto => `<span style="top:${alturaPuesto(puesto)}px">${puesto}.º</span>`).join("")}
-      </div>
-    </div>
-  ` : barras;
 }
 
 function tarjetaMediaMensualPerfil(resultados, puestosMensuales) {
@@ -16314,13 +16310,9 @@ if (metrica === "puesto") {
       contenedor.textContent = "No hay puestos para mostrar en este período.";
       return;
     }
-    const puestoMedio = puestos.reduce((suma, puesto) => suma + puesto, 0) / puestos.length;
-    const textoPuestoMedio = new Intl.NumberFormat("es-ES", {
-      minimumFractionDigits: 2, maximumFractionDigits: 2
-    }).format(puestoMedio);
     contenedor.innerHTML = `
       ${cabeceraMesEvolucion}
-      <p class="versus-evolucion-leyenda">${textoRecuentoPiramide(puestos.length)} · Puesto medio: ${textoPuestoMedio}</p>
+      <p class="versus-evolucion-leyenda">${textoRecuentoPiramide(puestos.length)} · Puesto medio: ${formatearPuestoMedio(puestos)}</p>
       <div class="piramide-puestos piramide-puestos-individual" role="group" aria-label="Distribución de puestos"></div>
       <p class="evolucion-leyenda-podio">Puestos de medalla · 1.º a 3.º</p>
     `;
@@ -18480,10 +18472,18 @@ async function obtenerFilasPaginadas(crearConsulta) {
   }
 }
 
+function obtenerMesesVersus(hoy) {
+  const mesActual = new Date(hoy.slice(0, 7) + "-01T00:00:00Z");
+  return Array.from({ length: 6 }, (_, i) =>
+    new Date(Date.UTC(mesActual.getUTCFullYear(), mesActual.getUTCMonth() - 5 + i, 1))
+  ).filter(mes => mes.toISOString().slice(0, 10) >= FECHA_INICIO_DISTRIBUCION);
+}
+
 async function obtenerDatosVersus() {
   const hoy = fechaMadridISO();
   const primerMes = FECHA_INICIO_DISTRIBUCION;
-  const [resultados, mensuales, continentales, rondas, medias] = await Promise.all([
+  const primerMesTabla = obtenerMesesVersus(hoy)[0]?.toISOString().slice(0, 10) ?? primerMes;
+  const [resultados, mensuales, continentales, rondas, medias, clasificacionMensual] = await Promise.all([
     obtenerResultadosMedallasDiarias("jugador_id, fecha, final_score, created_at, ronda_1, ronda_2, ronda_3, ronda_4, ronda_5"),
     obtenerPodiosMedalleroTotal("ranking_mensual"),
     obtenerFilasPaginadas(() => supabaseClient.from("ranking_continentes")
@@ -18493,7 +18493,15 @@ async function obtenerDatosVersus() {
     obtenerFilasPaginadas(() => supabaseClient.from("rondas_dia")
       .select("fecha, pais_1, pais_2, pais_3, pais_4, pais_5")
       .gte("fecha", primerMes).lte("fecha", hoy).order("fecha")),
-    obtenerClasificacionMedias()
+    obtenerClasificacionMedias(),
+    obtenerFilasPaginadas(() => supabaseClient.from("ranking_mensual")
+      .select("inicio_mes, jugador_id, posicion")
+      .gte("inicio_mes", primerMesTabla).lt("inicio_mes", hoy.slice(0, 7) + "-01")
+      .order("inicio_mes").order("jugador_id")
+    ).catch(error => {
+      console.error("Error al cargar los puestos de meses cerrados en Versus:", error);
+      return [];
+    })
   ]);
 
   if (medias.error) throw medias.error;
@@ -18501,7 +18509,7 @@ async function obtenerDatosVersus() {
   const partidas = resultados.filter(fila => fila.fecha <= hoy && fila.final_score != null &&
     fila.final_score !== "" && Number.isFinite(Number(fila.final_score)));
   return {
-    hoy, partidas, rondas, mensuales, continentales, medias: medias.data,
+    hoy, partidas, rondas, mensuales, continentales, medias: medias.data, clasificacionMensual,
     diarias: acumularMedallasDiarias(partidas, hoy)
   };
 }
@@ -18577,6 +18585,14 @@ const versusNombresPaises = new Intl.DisplayNames(["es"], { type: "region" });
 
 function textoRecuentoPiramide(cantidad) {
   return `${versusNumero.format(cantidad)} ${cantidad === 1 ? "partida" : "partidas"}`;
+}
+
+function formatearPuestoMedio(puestos) {
+  if (!puestos.length) return "—";
+  const media = puestos.reduce((suma, puesto) => suma + puesto, 0) / puestos.length;
+  return new Intl.NumberFormat("es-ES", {
+    minimumFractionDigits: 2, maximumFractionDigits: 2
+  }).format(media);
 }
 
 function dibujarPiramidePuestos(contenedor, jugadores, puestosPorJugador, totalJugadores) {
@@ -18725,6 +18741,9 @@ function configurarEvolucionVersus(jugadores, partidas) {
 
     const fechasPorJugador = series.map(serie => [...serie.keys()]
       .filter(fecha => fecha >= rango.fechaInicio && fecha <= rango.fechaFin));
+    const puestos = verPuesto
+      ? fechasPorJugador.map((fechas, i) => fechas.map(fecha => series[i].get(fecha)))
+      : [];
     const fechasJugadas = fechasPorJugador.flat().sort();
     const hayDatos = Boolean(fechasJugadas.length);
     marco.hidden = verPuesto || !hayDatos || !window.Chart;
@@ -18735,13 +18754,21 @@ function configurarEvolucionVersus(jugadores, partidas) {
     leyenda.replaceChildren(...jugadores.map(({ nombreVisible }, i) => {
       const item = document.createElement("li");
       const total = fechasPorJugador[i].length;
-      item.textContent = nombreVisible + (verPuesto
-        ? ` · ${versusNumero.format(total)} ${total === 1 ? "partida" : "partidas"}`
-        : (total ? "" : " (sin partidas)"));
+      item.textContent = nombreVisible + (!verPuesto && !total ? " (sin partidas)" : "");
+      if (verPuesto) {
+        const recuento = document.createElement("span");
+        recuento.className = "versus-leyenda-puestos-dato";
+        recuento.textContent = textoRecuentoPiramide(total);
+        const media = document.createElement("span");
+        media.className = "versus-leyenda-puestos-dato";
+        const valor = document.createElement("strong");
+        valor.textContent = formatearPuestoMedio(puestos[i]);
+        media.append("Puesto medio: ", valor);
+        item.append(recuento, media);
+      }
       return item;
     }));
     if (verPuesto && hayDatos) {
-      const puestos = fechasPorJugador.map((fechas, i) => fechas.map(fecha => series[i].get(fecha)));
       dibujarPiramidePuestos(piramide, jugadores, puestos, totalJugadores);
       piramide.hidden = podio.hidden = false;
       return;
@@ -18870,10 +18897,10 @@ function dibujarVersus(jugadores, datos) {
       `<span class="versus-extremo">${datos[i].nombre}</span><span class="versus-cifra">${porcentaje(valor)}</span>`);
   }
 
-  const fechaMes = new Date(datos.hoy.slice(0, 7) + "-01T00:00:00Z");
-  const meses = Array.from({ length: 6 }, (_, i) =>
-    new Date(Date.UTC(fechaMes.getUTCFullYear(), fechaMes.getUTCMonth() - 5 + i, 1))
-  ).filter(mes => mes.toISOString().slice(0, 10) >= FECHA_INICIO_DISTRIBUCION);
+  const meses = obtenerMesesVersus(datos.hoy);
+  const puestosMensuales = new Map((datos.clasificacionMensual ?? [])
+    .filter(fila => fila.inicio_mes.slice(0, 7) < datos.hoy.slice(0, 7) && Number(fila.posicion) > 0)
+    .map(fila => [`${fila.jugador_id}:${fila.inicio_mes}`, Number(fila.posicion)]));
   const formatoMes = new Intl.DateTimeFormat("es-ES", { month: "short", timeZone: "UTC" });
   const mediasMensuales = perfiles.map(perfil => meses.map(fecha => {
     const mes = perfil.meses.get(fecha.toISOString().slice(0, 7));
@@ -18907,14 +18934,20 @@ function dibujarVersus(jugadores, datos) {
     </table>
     <div class="versus-meses-scroll" role="region" aria-labelledby="versusMesesTitulo" tabindex="0">
       <table class="versus-tabla versus-meses" style="min-width:${88 + meses.length * 38}px;">
-        <caption id="versusMesesTitulo">Media de los últimos 6 meses</caption>
+        <caption id="versusMesesTitulo">Media de los últimos 6 meses<small>Puesto final debajo de la media</small></caption>
         <colgroup><col class="versus-alias">${meses.map(() => "<col>").join("")}</colgroup>
         <thead><tr><th scope="col" aria-label="Jugador"></th>${meses.map(mes =>
           `<th scope="col">${formatoMes.format(mes).replace(/\.$/, "")}<small>${mes.getUTCFullYear()}</small></th>`
         ).join("")}</tr></thead>
         <tbody>${mediasMensuales.map((medias, indice) => `<tr>
           <th scope="row" data-versus-nombre="${indice}"></th>
-          ${medias.map((valor, i) => "<td>" + marca(valor, mediasMensuales[1 - indice][i], numero(valor)) + "</td>").join("")}
+          ${medias.map((valor, i) => {
+            const puesto = puestosMensuales.get(`${jugadores[indice].id}:${meses[i].toISOString().slice(0, 10)}`);
+            return `<td>
+              ${marca(valor, mediasMensuales[1 - indice][i], numero(valor))}
+              ${puesto == null ? "" : `<span class="versus-meses-puesto">${puesto}.º</span>`}
+            </td>`;
+          }).join("")}
         </tr>`).join("")}</tbody>
       </table>
     </div>
