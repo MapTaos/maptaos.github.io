@@ -1247,6 +1247,50 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       justify-content: center;
     }
 
+    .perfil-media-con-puesto {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 25px;
+    }
+
+    .perfil-media-con-puesto .perfil-media-barras {
+      position: relative;
+    }
+
+    .perfil-media-puesto-linea {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      overflow: visible;
+      color: var(--chart-versus-b);
+    }
+
+    .perfil-media-puesto-eje {
+      position: relative;
+      margin-top: 6px;
+      color: var(--chart-versus-b);
+      font-size: 10px;
+    }
+
+    .perfil-media-puesto-eje span {
+      position: absolute;
+      right: 0;
+      transform: translateY(-50%);
+    }
+
+    .perfil-media-puesto-leyenda {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 12px;
+      justify-content: center;
+      margin: 0 0 3px;
+      font-size: 11px;
+    }
+
+    .perfil-media-puesto-leyenda span + span {
+      color: var(--chart-versus-b);
+    }
+
     .perfil-media-mes {
       display: grid;
       grid-template-rows: 132px auto auto;
@@ -13767,7 +13811,7 @@ function calcularMediasMensuales(resultados) {
   return meses;
 }
 
-function graficaMediaMensual(resultados) {
+function graficaMediaMensual(resultados, puestosMensuales) {
   const meses = calcularMediasMensuales(resultados);
   if (!meses.size) return "";
 
@@ -13781,13 +13825,27 @@ function graficaMediaMensual(resultados) {
       anio: clave.slice(0, 4),
       etiqueta: formatoCorto.format(new Date(clave + "-01T00:00:00Z")).replace(/\.$/, ""),
       media: suma / partidas,
-      partidas
+      partidas,
+      puesto: puestosMensuales?.get(clave)
     };
   });
 
   const claseMes = clasesExtremosPerfil(columnas.map(mes => Math.round(mes.media)));
 
-  return `
+  const maximoPuesto = Math.max(25, ...(puestosMensuales?.values() ?? []));
+  const tienePuestos = columnas.some(mes => mes.puesto != null);
+  const alturaPuesto = puesto => 32 + 87 * (puesto - 1) / (maximoPuesto - 1);
+  const puntos = columnas.map(({ puesto }, i) => puesto == null ? null : {
+    x: 17 + 35 * i,
+    y: alturaPuesto(puesto),
+    puesto
+  });
+  const tramos = puntos.map((punto, i) => punto
+    ? `${puntos[i - 1] ? "L" : "M"}${punto.x} ${punto.y}`
+    : "").join(" ");
+  const marcasPuesto = [1, 5, 10, 15, 20, maximoPuesto];
+
+  const barras = `
       <div class="perfil-media-scroll">
         <div class="perfil-media-barras">
           ${columnas.map(mes => barraEstadisticaPerfil({
@@ -13798,13 +13856,32 @@ function graficaMediaMensual(resultados) {
             jugadas: mes.partidas,
             clase: claseMes(Math.round(mes.media))
           })).join("")}
+          ${tienePuestos ? `
+            <svg class="perfil-media-puesto-linea" width="${35 * columnas.length - 1}" height="132"
+                role="img" aria-label="Puesto final por mes">
+              <path d="${tramos}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 3"></path>
+              ${puntos.filter(Boolean).map(({ x, y, puesto }) => `
+                <circle cx="${x}" cy="${y}" r="3" fill="currentColor" stroke="var(--surface)"></circle>
+                <text x="${x}" y="${y - 6}" text-anchor="middle" fill="currentColor" font-size="10"
+                  font-weight="700" stroke="var(--surface)" stroke-width="2" paint-order="stroke">${puesto}.º</text>
+              `).join("")}
+            </svg>` : ""}
         </div>
       </div>
   `;
+  return tienePuestos ? `
+    <div class="perfil-media-puesto-leyenda"><span>Puntuación media</span><span>╌● Puesto final</span></div>
+    <div class="perfil-media-con-puesto">
+      ${barras}
+      <div class="perfil-media-puesto-eje" aria-hidden="true">
+        ${marcasPuesto.map(puesto => `<span style="top:${alturaPuesto(puesto)}px">${puesto}.º</span>`).join("")}
+      </div>
+    </div>
+  ` : barras;
 }
 
-function tarjetaMediaMensualPerfil(resultados) {
-  const grafica = graficaMediaMensual(resultados);
+function tarjetaMediaMensualPerfil(resultados, puestosMensuales) {
+  const grafica = graficaMediaMensual(resultados, puestosMensuales);
   return grafica ? `
     <section class="perfil-tarjeta-estadisticas" aria-labelledby="perfilMediaMensualTitulo">
       <div id="perfilMediaMensualTitulo" class="titulo-estadistica">📊 Media por mes</div>
@@ -14142,6 +14219,18 @@ const mejorMes = resultadosMes.length > 0
 // Estadísticas del jugador en el mes actual
 const inicioMesPerfil = mesActualPerfil + "-01";
 
+const consultaPuestosMensuales = obtenerFilasPaginadas(() =>
+  supabaseClient.from("ranking_mensual")
+    .select("inicio_mes, posicion")
+    .eq("jugador_id", jugadorId)
+    .gte("inicio_mes", FECHA_INICIO_DISTRIBUCION)
+    .lt("inicio_mes", inicioMesPerfil)
+    .order("inicio_mes")
+).catch(error => {
+  console.error("Error al cargar los puestos de meses cerrados:", error);
+  return [];
+});
+
 const { data: rankingMesPerfil, error: errorRankingMesPerfil } =
   await supabaseClient
     .from("ranking_mensual")
@@ -14170,6 +14259,9 @@ const puestoMesPerfil = filaMesJugador?.posicion ?? null;
 
 const totalJugadoresMes = rankingMesPerfil?.length ?? 0;
 
+const puestosMensualesPerfil = new Map((await consultaPuestosMensuales)
+  .filter(fila => Number.isInteger(Number(fila.posicion)) && Number(fila.posicion) > 0)
+  .map(fila => [fila.inicio_mes.slice(0, 7), Number(fila.posicion)]));
 
 
 // PARTIDAS PERFECTAS DEL JUGADOR
@@ -14753,7 +14845,7 @@ profileContent.innerHTML = `
 <!-- FIN TRES TARJETAS -->
 
   
-${tarjetaMediaMensualPerfil(resultados)}
+${tarjetaMediaMensualPerfil(resultados, puestosMensualesPerfil)}
 
 <!-- TARJETA ÚNICA DE MEDALLAS -->
 <div style="
@@ -16222,9 +16314,13 @@ if (metrica === "puesto") {
       contenedor.textContent = "No hay puestos para mostrar en este período.";
       return;
     }
+    const puestoMedio = puestos.reduce((suma, puesto) => suma + puesto, 0) / puestos.length;
+    const textoPuestoMedio = new Intl.NumberFormat("es-ES", {
+      minimumFractionDigits: 2, maximumFractionDigits: 2
+    }).format(puestoMedio);
     contenedor.innerHTML = `
       ${cabeceraMesEvolucion}
-      <p class="versus-evolucion-leyenda">${textoRecuentoPiramide(puestos.length)}</p>
+      <p class="versus-evolucion-leyenda">${textoRecuentoPiramide(puestos.length)} · Puesto medio: ${textoPuestoMedio}</p>
       <div class="piramide-puestos piramide-puestos-individual" role="group" aria-label="Distribución de puestos"></div>
       <p class="evolucion-leyenda-podio">Puestos de medalla · 1.º a 3.º</p>
     `;
