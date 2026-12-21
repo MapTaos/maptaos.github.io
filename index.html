@@ -1708,14 +1708,14 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       background: var(--chart-versus-b);
     }
 
-    .versus-piramide {
+    .piramide-puestos {
       margin-inline: -4px;
       font-size: 11px;
       font-variant-numeric: tabular-nums;
     }
 
-    .versus-piramide-escala,
-    .versus-piramide-fila > summary {
+    .piramide-puestos-escala,
+    .piramide-puestos-fila > summary {
       display: grid;
       grid-template-columns: minmax(0, 1fr) 32px minmax(0, 1fr);
       align-items: center;
@@ -1723,42 +1723,56 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       text-align: center;
     }
 
-    .versus-piramide-escala {
+    .piramide-puestos-individual .piramide-puestos-escala,
+    .piramide-puestos-individual .piramide-puestos-fila > summary {
+      grid-template-columns: 32px minmax(0, 1fr);
+    }
+
+    .piramide-puestos-individual .piramide-puestos-detalle {
+      grid-template-columns: minmax(0, 1fr);
+      padding-left: 32px;
+    }
+
+    .piramide-puestos-individual .piramide-puestos-lado:last-child .piramide-puestos-barra {
+      background: var(--chart-versus-a);
+    }
+
+    .piramide-puestos-escala {
       color: var(--text-muted);
       margin-bottom: 4px;
     }
 
-    .versus-piramide-escala span:nth-child(2) {
+    .piramide-puestos-escala-puesto {
       font-size: 10px;
     }
 
-    .versus-piramide-fila[data-podio] {
+    .piramide-puestos-fila[data-podio] {
       background: var(--chart-podio);
     }
 
-    .versus-piramide-fila > summary {
+    .piramide-puestos-fila > summary {
       cursor: pointer;
     }
 
-    .versus-piramide-fila > summary::-webkit-details-marker {
+    .piramide-puestos-fila > summary::-webkit-details-marker {
       display: none;
     }
 
-    .versus-piramide-fila > summary:focus-visible {
+    .piramide-puestos-fila > summary:focus-visible {
       outline: 2px solid var(--text-link);
       outline-offset: -2px;
     }
 
-    .versus-piramide-lado {
+    .piramide-puestos-lado {
       display: flex;
       height: 16px;
     }
 
-    .versus-piramide-lado:first-child {
+    .piramide-puestos-lado:first-child {
       justify-content: flex-end;
     }
 
-    .versus-piramide-barra {
+    .piramide-puestos-barra {
       display: flex;
       align-items: center;
       justify-content: flex-end;
@@ -1772,12 +1786,12 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       font-weight: 700;
     }
 
-    .versus-piramide-lado:last-child .versus-piramide-barra {
+    .piramide-puestos-lado:last-child .piramide-puestos-barra {
       justify-content: flex-start;
       background: var(--chart-versus-b);
     }
 
-    .versus-piramide-detalle {
+    .piramide-puestos-detalle {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
@@ -16063,44 +16077,21 @@ function estiloSerieEvolucion(totalFechas, totalPartidas = totalFechas) {
   };
 }
 
-function radioPuestoEvolucion(totalFechas) {
-  return totalFechas > 100 ? 1.5 : 2.5;
-}
-
 function contarJugadoresVigentes(jugadores, fecha = fechaMadridISO()) {
   return jugadores.filter(({ fecha_alta, fecha_baja }) =>
     (!fecha_alta || fecha_alta <= fecha) && (!fecha_baja || fecha_baja > fecha)
   ).length;
 }
 
-const bandaPodioEvolucion = {
-  id: "bandaPodioEvolucion",
-  beforeDatasetsDraw({ctx, chartArea, scales}) {
-    const {left, right, top, bottom} = chartArea;
-    const limitePodio = Math.min(bottom, scales.y.getPixelForValue(3.5));
-    ctx.save();
-    ctx.fillStyle = colorTemaMapTaos("--chart-podio");
-    ctx.fillRect(left, top, right - left, Math.max(0, limitePodio - top));
-    ctx.restore();
-  }
-};
-
-function ejeVerticalEvolucion(verPuesto, totalJugadores, opcionesPuntos = {}) {
+function ejeVerticalEvolucion(opcionesPuntos = {}) {
   return {
-    ...(verPuesto
-      ? { reverse: true, min: 1, max: Math.max(2, totalJugadores) }
-      : { beginAtZero: false, ...opcionesPuntos }),
+    beginAtZero: false,
+    ...opcionesPuntos,
     grid: { color: () => colorTemaMapTaos("--chart-grid"), drawTicks: false },
     ticks: {
       color: () => colorTemaMapTaos("--chart-axis-text"),
       padding: 2,
-      font: { size: 9 },
-      ...(verPuesto ? {
-        precision: 0,
-        maxTicksLimit: 7,
-        autoSkip: false,
-        callback: puesto => `${puesto}.º`
-      } : {})
+      font: { size: 9 }
     },
     border: { display: false }
   };
@@ -16118,9 +16109,6 @@ async function mostrarEvolucion(resultados, periodo, metrica = "puntos") {
     contenedor.innerHTML = "No hay datos para mostrar.";
     return;
   }
-
-  let etiquetas = [];
-  let puntuaciones = [];
 
  // Todos los periodos muestran puntuaciones DIARIAS.
 // El periodo solo determina cuántos días se muestran.
@@ -16140,8 +16128,19 @@ const tituloMesEvolucion = periodo === "mes" && rango.valido
       })
   : "";
 
-  
-let resultadosPeriodo = rango.valido
+const cabeceraMesEvolucion = tituloMesEvolucion ? `
+    <div style="
+      text-align:center;
+      margin-top:12px;
+      margin-bottom:6px;
+      font-size:15px;
+      font-weight:bold;
+    ">
+      ${tituloMesEvolucion.charAt(0).toUpperCase() + tituloMesEvolucion.slice(1)}
+    </div>
+  ` : "";
+
+const resultadosPeriodo = rango.valido
   ? resultados
       .filter(fila =>
         fila.fecha >= rango.fechaInicio &&
@@ -16152,9 +16151,11 @@ let resultadosPeriodo = rango.valido
       )
   : [];
 
-const verPuesto = metrica === "puesto";
-let totalJugadores;
-if (verPuesto && resultadosPeriodo.length) {
+if (metrica === "puesto") {
+  if (!resultadosPeriodo.length) {
+    contenedor.textContent = "No hay puestos para mostrar en este período.";
+    return;
+  }
   contenedor.textContent = "Cargando puestos…";
   const jugadorId = jugadorDistribucionActual;
   const consulta = posicionesDiariasPerfil ??= Promise.all([
@@ -16172,25 +16173,34 @@ if (verPuesto && resultadosPeriodo.length) {
   try {
     const [posiciones, vigentes] = await consulta;
     if (revision !== revisionEvolucionPerfil) return;
-    totalJugadores = vigentes;
-    resultadosPeriodo = resultadosPeriodo.map(fila => ({
-      ...fila, posicion: posiciones.get(fila.fecha)
-    })).filter(fila => Number.isInteger(fila.posicion) && fila.posicion > 0);
+    const puestos = resultadosPeriodo.map(fila => posiciones.get(fila.fecha))
+      .filter(puesto => Number.isInteger(puesto) && puesto > 0);
+    if (!puestos.length) {
+      contenedor.textContent = "No hay puestos para mostrar en este período.";
+      return;
+    }
+    contenedor.innerHTML = `
+      ${cabeceraMesEvolucion}
+      <p class="versus-evolucion-leyenda">${textoRecuentoPiramide(puestos.length)}</p>
+      <div class="piramide-puestos piramide-puestos-individual" role="group" aria-label="Distribución de puestos"></div>
+      <p class="evolucion-leyenda-podio">Puestos de medalla · 1.º a 3.º</p>
+    `;
+    dibujarPiramidePuestos(
+      contenedor.querySelector(".piramide-puestos"),
+      [{ nombreVisible: nombreJugadorDistribucionActual || "Jugador" }],
+      [puestos],
+      vigentes
+    );
   } catch (error) {
     if (posicionesDiariasPerfil === consulta) posicionesDiariasPerfil = null;
     if (revision === revisionEvolucionPerfil) {
       contenedor.textContent = "No se pudieron cargar los puestos. Pulsa «Puesto» para reintentar.";
     }
-    return;
   }
-}
-
-if (verPuesto && !resultadosPeriodo.length) {
-  contenedor.textContent = "No hay puestos para mostrar en este período.";
   return;
 }
 
-etiquetas = resultadosPeriodo.map(fila => {
+const etiquetas = resultadosPeriodo.map(fila => {
   const fecha = new Date(fila.fecha + "T00:00:00");
 
   return fecha.toLocaleDateString("es-ES", {
@@ -16199,9 +16209,7 @@ etiquetas = resultadosPeriodo.map(fila => {
   });
 });
 
-puntuaciones = resultadosPeriodo.map(fila =>
-  verPuesto ? fila.posicion : Number(fila.final_score)
-);
+const puntuaciones = resultadosPeriodo.map(fila => Number(fila.final_score));
 
 const mediaPeriodo =
   puntuaciones.length > 0
@@ -16214,31 +16222,17 @@ const mediaPeriodo =
 
 contenedor.innerHTML = `
 
-  ${tituloMesEvolucion ? `
-    <div style="
-      text-align:center;
-      margin-top:12px;
-      margin-bottom:6px;
-      font-size:15px;
-      font-weight:bold;
-    ">
-      ${tituloMesEvolucion.charAt(0).toUpperCase() + tituloMesEvolucion.slice(1)}
-    </div>
-  ` : ""}
+  ${cabeceraMesEvolucion}
 
-  ${verPuesto ? "" : `
-    <div style="text-align:center; margin-bottom:10px;">
-      <strong>Media del período: ${mediaPeriodo} puntos</strong>
-    </div>
-  `}
+  <div style="text-align:center; margin-bottom:10px;">
+    <strong>Media del período: ${mediaPeriodo} puntos</strong>
+  </div>
 
 <div style="position:relative;height:170px;width:100%;">
-  <canvas id="evolutionChart" role="img" aria-label="${verPuesto ? "Puesto en la clasificación diaria" : "Evolución de la puntuación diaria"}"></canvas>
+  <canvas id="evolutionChart" role="img" aria-label="Evolución de la puntuación diaria"></canvas>
 </div>
 
-${verPuesto ? `
-  <p class="evolucion-leyenda-podio">Puestos de medalla · 1.º a 3.º</p>
-` : `<div style="
+<div style="
   display:flex;
   justify-content:center;
   align-items:center;
@@ -16276,7 +16270,7 @@ ${verPuesto ? `
     Tendencia
   </span>
 
-</div>`}
+</div>
 
 `;
 
@@ -16289,7 +16283,7 @@ const n = puntuaciones.length;
 
 let tendencia = [];
 
-if (!verPuesto && n >= 2) {
+if (n >= 2) {
   const valores = puntuaciones.map(Number);
 
   const mediaX = (n - 1) / 2;
@@ -16314,23 +16308,21 @@ if (!verPuesto && n >= 2) {
   
   new Chart(canvas, {
     type: "line",
-    plugins: verPuesto ? [bandaPodioEvolucion] : [],
     data: {
       labels: etiquetas,
 
 datasets: [
   {
-    label: verPuesto ? "Puesto" : "Final Score",
+    label: "Final Score",
     data: puntuaciones,
     borderColor: () => colorTemaMapTaos("--chart-score"),
     backgroundColor: () => colorTemaMapTaos("--chart-score"),
     ...estiloSerieEvolucion(puntuaciones.length),
-    ...(verPuesto ? { showLine: false, pointRadius: radioPuestoEvolucion(puntuaciones.length) } : {}),
     tension: 0.40,
     cubicInterpolationMode: "monotone",
     pointHitRadius: 18,
   },
-  ...(verPuesto ? [] : [{
+  {
     label: "Media",
     data: puntuaciones.map(() => mediaPeriodo),
     borderColor: () => colorTemaMapTaos("--chart-mean"),
@@ -16353,7 +16345,7 @@ datasets: [
     pointHitRadius: 0,
     tension: 0,
     hoverBorderWidth: 1.5
-  }])
+  }
 ]
     },
 
@@ -16382,16 +16374,9 @@ plugins: {
     },
     callbacks: {
       title: function(context) {
-        if (verPuesto) {
-          const fecha = resultadosPeriodo[context[0].dataIndex].fecha;
-          return new Intl.DateTimeFormat("es-ES", {
-            day: "numeric", month: "short", timeZone: "UTC"
-          }).format(new Date(fecha));
-        }
         return context[0].label;
       },
       label: function(context) {
-        if (verPuesto) return `Puesto: ${context.parsed.y}.º`;
         if (context.dataset.label.startsWith("Media")) {
           return `Media del período: ${context.parsed.y}`;
         }
@@ -16418,7 +16403,7 @@ plugins: {
           }
         },
       
-        y: ejeVerticalEvolucion(verPuesto, totalJugadores)
+        y: ejeVerticalEvolucion()
       }
     }
   });
@@ -18451,9 +18436,14 @@ function resultadosJugadorVersus(jugador, datos) {
 
 const versusNombresPaises = new Intl.DisplayNames(["es"], { type: "region" });
 
+function textoRecuentoPiramide(cantidad) {
+  return `${versusNumero.format(cantidad)} ${cantidad === 1 ? "partida" : "partidas"}`;
+}
+
 function dibujarPiramidePuestos(contenedor, jugadores, puestosPorJugador, totalJugadores) {
+  const individual = jugadores.length === 1;
   const totales = puestosPorJugador.map(puestos => puestos.length);
-  const usarPorcentajes = totales[0] !== totales[1];
+  const usarPorcentajes = !individual && totales[0] !== totales[1];
   const frecuencias = puestosPorJugador.map(puestos => {
     const recuento = new Map();
     for (const puesto of puestos) recuento.set(puesto, (recuento.get(puesto) ?? 0) + 1);
@@ -18468,34 +18458,35 @@ function dibujarPiramidePuestos(contenedor, jugadores, puestosPorJugador, totalJ
   const maximo = Math.ceil(Math.max(1, ...filas.flatMap(({ valores }) => valores)));
   const etiquetaMaximo = usarPorcentajes
     ? porcentajeTextoPerfil(maximo)
-    : `${versusNumero.format(maximo)} ${maximo === 1 ? "partida" : "partidas"}`;
+    : textoRecuentoPiramide(maximo);
   contenedor.innerHTML = `
-    <div class="versus-piramide-escala">
-      <span>${etiquetaMaximo}</span><span>Puesto</span><span>${etiquetaMaximo}</span>
+    <div class="piramide-puestos-escala">
+      ${individual ? "" : `<span>${etiquetaMaximo}</span>`}
+      <span class="piramide-puestos-escala-puesto">Puesto</span><span>${etiquetaMaximo}</span>
     </div>
     ${filas.map(({ puesto, recuentos, porcentajes, valores }) => `
-      <details class="versus-piramide-fila" name="versus-piramide-puestos" ${puesto <= 3 ? "data-podio" : ""}>
+      <details class="piramide-puestos-fila" name="piramide-puestos-${individual ? "perfil" : "versus"}" ${puesto <= 3 ? "data-podio" : ""}>
         <summary>
-          <span class="versus-piramide-lado" aria-hidden="true">${barra(valores[0], recuentos[0])}</span>
+          ${individual ? "" : barra(valores[0], recuentos[0])}
           <span>${puesto}.º</span>
-          <span class="versus-piramide-lado" aria-hidden="true">${barra(valores[1], recuentos[1])}</span>
+          ${barra(valores.at(-1), recuentos.at(-1))}
         </summary>
-        <p class="versus-piramide-detalle">
-          ${recuentos.map((cantidad, lado) => `<span>${versusNumero.format(cantidad)} ${cantidad === 1 ? "partida" : "partidas"} · ${porcentajeTextoPerfil(porcentajes[lado])}</span>`).join("")}
+        <p class="piramide-puestos-detalle">
+          ${recuentos.map((cantidad, lado) => `<span>${textoRecuentoPiramide(cantidad)} · ${porcentajeTextoPerfil(porcentajes[lado])}</span>`).join("")}
         </p>
       </details>
     `).join("")}
   `;
-  contenedor.querySelectorAll(".versus-piramide-fila").forEach((fila, i) => {
-    const detalle = [...fila.querySelector(".versus-piramide-detalle").children]
+  contenedor.querySelectorAll(".piramide-puestos-fila").forEach((fila, i) => {
+    const detalle = [...fila.querySelector(".piramide-puestos-detalle").children]
       .map((celda, lado) => `${jugadores[lado].nombreVisible}: ${celda.textContent}`);
     fila.querySelector("summary").setAttribute("aria-label", `Puesto ${i + 1}. ${detalle.join(". ")}`);
   });
 
   function barra(valor, recuento) {
-    return recuento
-      ? `<span class="versus-piramide-barra" style="--ancho-barra:${100 * valor / maximo}%">${versusNumero.format(recuento)}</span>`
-      : "";
+    return `<span class="piramide-puestos-lado" aria-hidden="true">${recuento
+      ? `<span class="piramide-puestos-barra" style="--ancho-barra:${100 * valor / maximo}%">${versusNumero.format(recuento)}</span>`
+      : ""}</span>`;
   }
 }
 
@@ -18509,7 +18500,7 @@ function configurarEvolucionVersus(jugadores, partidas) {
   const leyenda = panel.querySelector(".versus-evolucion-leyenda");
   const estado = panel.querySelector(".versus-evolucion-estado");
   const marco = panel.querySelector(".versus-evolucion-marco");
-  const piramide = panel.querySelector(".versus-piramide");
+  const piramide = panel.querySelector(".piramide-puestos");
   const canvas = marco.querySelector("canvas");
   const fechaCorta = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "numeric", timeZone: "UTC" });
   const fechaCompleta = new Intl.DateTimeFormat("es-ES", { dateStyle: "long", timeZone: "UTC" });
@@ -18661,7 +18652,7 @@ function configurarEvolucionVersus(jugadores, partidas) {
               callback: indice => fechaCorta.format(new Date(fechas[indice]))
             }
           },
-          y: ejeVerticalEvolucion(false, null, { suggestedMax: 1000 })
+          y: ejeVerticalEvolucion({ suggestedMax: 1000 })
         }
       }
     });
@@ -18814,7 +18805,7 @@ function dibujarVersus(jugadores, datos) {
       <div class="versus-evolucion-marco">
         <canvas id="evolutionChartVersus" role="img"></canvas>
       </div>
-      <div class="versus-piramide" role="group" aria-label="Distribución de puestos" hidden></div>
+      <div class="piramide-puestos" role="group" aria-label="Distribución de puestos" hidden></div>
       <p class="evolucion-leyenda-podio" hidden>Puestos de medalla · 1.º a 3.º</p>
     </section>
   `;
