@@ -18497,12 +18497,9 @@ function dibujarPiramidePuestos(contenedor, jugadores, puestosPorJugador, totalJ
     const porcentajes = recuentos.map((cantidad, lado) => totales[lado] ? 100 * cantidad / totales[lado] : 0);
     return { puesto: i + 1, recuentos, porcentajes };
   });
-  const mayorPorcentaje = Math.max(0, ...filas.flatMap(({ porcentajes }) => porcentajes));
+  const maximo = Math.max(0, ...filas.flatMap(({ porcentajes }) => porcentajes));
   const intervalos = 4;
-  const paso = [0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25]
-    .find(valor => valor * intervalos >= mayorPorcentaje);
-  const maximo = paso * intervalos;
-  const marcas = Array.from({ length: intervalos + 1 }, (_, i) => i * paso);
+  const marcas = Array.from({ length: intervalos + 1 }, (_, i) => maximo * i / intervalos);
   const formatoMarca = new Intl.NumberFormat("es-ES", { style: "percent", maximumFractionDigits: 2 });
   contenedor.innerHTML = `
     <div class="piramide-puestos-escala">
