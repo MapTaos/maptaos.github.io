@@ -1712,6 +1712,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       margin-inline: -4px;
       font-size: 11px;
       font-variant-numeric: tabular-nums;
+      container-type: inline-size;
     }
 
     .piramide-puestos-escala,
@@ -1744,6 +1745,48 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
     .piramide-puestos-escala-puesto {
       font-size: 10px;
+    }
+
+    .piramide-puestos-regla {
+      position: relative;
+      height: 21px;
+      border-bottom: 1px solid var(--chart-grid);
+      font-size: 9px;
+    }
+
+    .piramide-puestos-marca {
+      position: absolute;
+      left: var(--posicion-marca);
+      white-space: nowrap;
+    }
+
+    .piramide-puestos-marca > span {
+      display: block;
+      transform: translateX(-50%);
+    }
+
+    .piramide-puestos-marca:first-child > span {
+      transform: none;
+    }
+
+    .piramide-puestos-marca:last-child > span {
+      transform: translateX(-100%);
+    }
+
+    .piramide-puestos-marca::after {
+      content: "";
+      position: absolute;
+      top: 16px;
+      bottom: auto;
+      left: 0;
+      height: 5px;
+      border-left: 1px solid var(--chart-axis-text);
+    }
+
+    @container (max-width: 320px) {
+      .piramide-puestos:not(.piramide-puestos-individual) .piramide-puestos-marca:nth-child(even) {
+        display: none;
+      }
     }
 
     .piramide-puestos-fila[data-podio] {
@@ -18443,7 +18486,6 @@ function textoRecuentoPiramide(cantidad) {
 function dibujarPiramidePuestos(contenedor, jugadores, puestosPorJugador, totalJugadores) {
   const individual = jugadores.length === 1;
   const totales = puestosPorJugador.map(puestos => puestos.length);
-  const usarPorcentajes = !individual && totales[0] !== totales[1];
   const frecuencias = puestosPorJugador.map(puestos => {
     const recuento = new Map();
     for (const puesto of puestos) recuento.set(puesto, (recuento.get(puesto) ?? 0) + 1);
@@ -18453,23 +18495,27 @@ function dibujarPiramidePuestos(contenedor, jugadores, puestosPorJugador, totalJ
   const filas = Array.from({ length: ultimoPuesto }, (_, i) => {
     const recuentos = frecuencias.map(frecuencia => frecuencia.get(i + 1) ?? 0);
     const porcentajes = recuentos.map((cantidad, lado) => totales[lado] ? 100 * cantidad / totales[lado] : 0);
-    return { puesto: i + 1, recuentos, porcentajes, valores: usarPorcentajes ? porcentajes : recuentos };
+    return { puesto: i + 1, recuentos, porcentajes };
   });
-  const maximo = Math.ceil(Math.max(1, ...filas.flatMap(({ valores }) => valores)));
-  const etiquetaMaximo = usarPorcentajes
-    ? porcentajeTextoPerfil(maximo)
-    : textoRecuentoPiramide(maximo);
+  const mayorPorcentaje = Math.max(0, ...filas.flatMap(({ porcentajes }) => porcentajes));
+  const intervalos = 4;
+  const paso = [0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25]
+    .find(valor => valor * intervalos >= mayorPorcentaje);
+  const maximo = paso * intervalos;
+  const marcas = Array.from({ length: intervalos + 1 }, (_, i) => i * paso);
+  const formatoMarca = new Intl.NumberFormat("es-ES", { style: "percent", maximumFractionDigits: 2 });
   contenedor.innerHTML = `
     <div class="piramide-puestos-escala">
-      ${individual ? "" : `<span>${etiquetaMaximo}</span>`}
-      <span class="piramide-puestos-escala-puesto">Puesto</span><span>${etiquetaMaximo}</span>
+      ${individual ? "" : regla([...marcas].reverse())}
+      <span class="piramide-puestos-escala-puesto">Puesto</span>
+      ${regla(marcas)}
     </div>
-    ${filas.map(({ puesto, recuentos, porcentajes, valores }) => `
+    ${filas.map(({ puesto, recuentos, porcentajes }) => `
       <details class="piramide-puestos-fila" name="piramide-puestos-${individual ? "perfil" : "versus"}" ${puesto <= 3 ? "data-podio" : ""}>
         <summary>
-          ${individual ? "" : barra(valores[0], recuentos[0])}
+          ${individual ? "" : barra(porcentajes[0], recuentos[0])}
           <span>${puesto}.º</span>
-          ${barra(valores.at(-1), recuentos.at(-1))}
+          ${barra(porcentajes.at(-1), recuentos.at(-1))}
         </summary>
         <p class="piramide-puestos-detalle">
           ${recuentos.map((cantidad, lado) => `<span>${textoRecuentoPiramide(cantidad)} · ${porcentajeTextoPerfil(porcentajes[lado])}</span>`).join("")}
@@ -18483,9 +18529,17 @@ function dibujarPiramidePuestos(contenedor, jugadores, puestosPorJugador, totalJ
     fila.querySelector("summary").setAttribute("aria-label", `Puesto ${i + 1}. ${detalle.join(". ")}`);
   });
 
-  function barra(valor, recuento) {
+  function regla(valores) {
+    return `<div class="piramide-puestos-regla">${valores.map((valor, i) => `
+      <span class="piramide-puestos-marca" style="--posicion-marca:${100 * i / intervalos}%">
+        <span>${formatoMarca.format(valor / 100)}</span>
+      </span>
+    `).join("")}</div>`;
+  }
+
+  function barra(porcentaje, recuento) {
     return `<span class="piramide-puestos-lado" aria-hidden="true">${recuento
-      ? `<span class="piramide-puestos-barra" style="--ancho-barra:${100 * valor / maximo}%">${versusNumero.format(recuento)}</span>`
+      ? `<span class="piramide-puestos-barra" style="--ancho-barra:${100 * porcentaje / maximo}%">${versusNumero.format(recuento)}</span>`
       : ""}</span>`;
   }
 }
