@@ -374,6 +374,18 @@ html {
   text-align: right;
 }
 
+.distintivo-ronda-100 {
+  display: inline-block;
+  background: #555555;
+  color: #ffffff;
+  border-radius: 4px;
+  padding: 1px 2px;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
 .indicadores-clasificacion {
   display: grid;
   grid-template-columns: 18px max-content;
@@ -3724,7 +3736,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
    
     <div style="
       display:grid;
-      grid-template-columns:18px auto;
+      grid-template-columns:24px auto;
       column-gap:3px;
       row-gap:3px;
       align-items:center;
@@ -3743,6 +3755,8 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       <output id="diferenciaJugadoresHoy"
         aria-label="Diferencia entre la mayor y la menor puntuación"
         title="Diferencia entre la mayor y la menor puntuación">—</output>
+      <span class="distintivo-ronda-100" aria-hidden="true" style="justify-self:center;">100</span>
+      <output id="totalRondas100Hoy" aria-label="Rondas de 100" title="Rondas de 100">—</output>
     </div>
 
 
@@ -6326,6 +6340,7 @@ function mostrarHoyProtegido(estado) {
     estado ? `${estado.jugadores.length}/${estado.total}` : "—";
   document.getElementById("mediaJugadoresHoy").replaceChildren(marcadorJornada());
   document.getElementById("diferenciaJugadoresHoy").replaceChildren(marcadorJornada());
+  document.getElementById("totalRondas100Hoy").replaceChildren(marcadorJornada());
   const medias = document.getElementById("mediasRondasHoy");
   medias.classList.add("hidden");
   medias.replaceChildren();
@@ -6409,7 +6424,12 @@ function mostrarDiferenciaPuntuaciones(id, valores) {
   }
 }
 
+let revisionRankingHoy = 0;
+
 async function cargarRankingHoy(estadoConfirmado) {
+  const revision = ++revisionRankingHoy;
+  const salidaRondas100 = document.getElementById("totalRondas100Hoy");
+  salidaRondas100.textContent = "—";
 
   const rankingHoy =
     document.getElementById("rankingHoy");
@@ -6465,7 +6485,7 @@ if (btnDiaSiguiente) {
   if (hoy === fechaActual && !jornadaDesbloqueada()) {
     mostrarHoyProtegido(estadoJornada?.fecha === hoy ? estadoJornada : null);
     const estado = estadoConfirmado || await consultarEstadoJornada();
-    if (desplazamientoDia !== 0 || fechaMadridISO() !== hoy) return;
+    if (revision !== revisionRankingHoy || desplazamientoDia !== 0 || fechaMadridISO() !== hoy) return;
     if (!jornadaDesbloqueada()) {
       mostrarHoyProtegido(estado || (estadoJornada?.fecha === hoy ? estadoJornada : null));
       return;
@@ -6546,6 +6566,8 @@ for (let desde = 0; ; desde += tamanoPaginaJugadores) {
 
 
   
+if (revision !== revisionRankingHoy) return;
+
 const totalJugadores = contarJugadoresVigentes(jugadoresHistoricos, hoy);
   
   const contadorJugadoresHoy =
@@ -6602,6 +6624,7 @@ if (error) {
  
 if (!data || data.length === 0) {
 
+  salidaRondas100.textContent = "0";
   rankingHoy.innerHTML =
     "Todavía no hay resultados hoy.";
 
@@ -6638,8 +6661,10 @@ const {
     .eq("fecha", hoy)
     .maybeSingle();
 
+if (revision !== revisionRankingHoy) return;
 
-const mediasRondas = [1, 2, 3, 4, 5].map(numero => {
+const numerosRondas = [1, 2, 3, 4, 5];
+const mediasRondas = numerosRondas.map(numero => {
   const puntuaciones = (parciales || [])
     .map(fila => Number(fila[`ronda_${numero}`]))
     .filter((valor, indice) =>
@@ -6672,6 +6697,11 @@ const mostrarMediasRondas =
   hoy < fechaActualGalicia ||
   (hoy === fechaActualGalicia && jugadorHaJugadoHoy);
 
+if (mostrarMediasRondas && !errorParciales) {
+  const totalRondas100 = (parciales || []).reduce((total, fila) =>
+    total + numerosRondas.filter(numero => Number(fila[`ronda_${numero}`]) === 100).length, 0);
+  salidaRondas100.textContent = String(totalRondas100);
+}
  
 
 
@@ -6736,6 +6766,7 @@ if (mostrarMediasRondas && valores.length > 0) {
     console.error("Error consultando las estrellas históricas:", error);
     return new Map();
   });
+  if (revision !== revisionRankingHoy) return;
 
   rankingHoy.innerHTML =
     data.map(fila => {
@@ -6795,17 +6826,7 @@ textoRondas =
       
       const puntuacionColoreada =
         Number(puntosRonda) === 100
-          ? `<span style="
-              display:inline-block;
-              background:#555555;
-              color:#ffffff;
-              border-radius:4px;
-              padding:1px 2px;
-              font-size:11px;
-              line-height:14px;
-              font-weight:400;
-              white-space:nowrap;
-            ">${puntosRonda}</span>`
+          ? `<span class="distintivo-ronda-100">${puntosRonda}</span>`
           : puntosRonda;
 
       
