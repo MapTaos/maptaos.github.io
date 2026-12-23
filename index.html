@@ -979,6 +979,28 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
         padding-bottom: 10px;
       }
 
+      #seccionHoy {
+        padding-top: 10px;
+      }
+
+      .home-section-title.cabecera-hoy {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 8px;
+        margin-bottom: 6px;
+      }
+
+      .indicadores-clasificacion.indicadores-hoy {
+        grid-template-columns: 24px max-content;
+        row-gap: 2px;
+        line-height: 16px;
+      }
+
+      .indicadores-hoy > output {
+        text-align: left;
+      }
+
       /* Ajustes específicos de las gráficas del grupo */
       #seccionEstadisticasGrupo > .grupo-evolucion {
         padding: 8px;
@@ -3727,25 +3749,10 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     
 <div class="card" id="seccionHoy">
 
-  <h2 class="home-section-title" style="
-    display:flex;
-    justify-content:space-between;
-    align-items:center;
-  ">
+  <h2 class="home-section-title cabecera-hoy">
     <span id="tituloRankingHoy">Clasificación de hoy</span>
    
-    <div style="
-      display:grid;
-      grid-template-columns:24px auto;
-      column-gap:3px;
-      row-gap:3px;
-      align-items:center;
-      justify-content:end;
-      font-size:13px;
-      font-weight:500;
-      color:var(--text-secondary);
-      white-space:nowrap;
-    ">
+    <span class="indicadores-clasificacion indicadores-hoy">
       <span style="text-align:center;">👥</span>
       <span id="contadorJugadoresHoy"></span>
 
@@ -3757,9 +3764,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
         title="Diferencia entre la mayor y la menor puntuación">—</output>
       <span class="distintivo-ronda-100" aria-hidden="true" style="justify-self:center;">100</span>
       <output id="totalRondas100Hoy" aria-label="Rondas de 100" title="Rondas de 100">—</output>
-    </div>
-
-
+    </span>
   </h2>
 
   <!-- NAVEGACIÓN POR DÍAS -->
