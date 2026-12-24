@@ -7875,11 +7875,6 @@ const fechaAyer = new Date(
 
     const posicion = indice + 1;
 
-    const medalla =
-      posicion === 1 ? "🥇" :
-      posicion === 2 ? "🥈" :
-      posicion === 3 ? "🥉" : posicion;
-
     const nombreParaClick = jugador.nombre
       .replace(/\\/g, "\\\\")
       .replace(/'/g, "\\'");
@@ -7908,7 +7903,7 @@ const fechaAyer = new Date(
               display:inline-block;
               width:28px;
               text-align:center;
-            ">${medalla}</span>
+            ">${posicion}</span>
 
             
           <strong
@@ -8307,11 +8302,6 @@ while (true) {
       posicionAnterior = posicion;
 
 
-    const medalla =
-      posicion === 1 ? "🥇" :
-      posicion === 2 ? "🥈" :
-      posicion === 3 ? "🥉" : posicion;
-
     const nombreParaClick = jugador.nombre
       .replace(/\\/g, "\\\\")
       .replace(/'/g, "\\'");
@@ -8338,7 +8328,7 @@ while (true) {
           left:-8px;
           width:calc(100% + 8px);
         ">
-          ${medalla}
+          ${posicion}
           
         <strong
           style="cursor:pointer;"
@@ -11070,18 +11060,6 @@ async function cargarMediaHistorica() {
 
       ${data.map((fila, indice) => {
 
-        let medalla = "";
-
-        if (fila.posicion === 1) {
-          medalla = "🥇";
-        }
-        else if (fila.posicion === 2) {
-          medalla = "🥈";
-        }
-        else if (fila.posicion === 3) {
-          medalla = "🥉";
-        }
-
         return `
           <div style="
             display:flex;
@@ -11106,7 +11084,7 @@ async function cargarMediaHistorica() {
                 font-weight:400;
                 color:var(--text-muted-full);
               ">
-                ${medalla || fila.posicion}
+                ${fila.posicion}
               </span>
 
               <strong
