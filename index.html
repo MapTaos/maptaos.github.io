@@ -5589,6 +5589,12 @@ return true;
 }
 
 
+const patronBanderaSubdivision = /\u{1F3F4}[\u{E0030}-\u{E0039}\u{E0061}-\u{E007A}]{3,8}\u{E007F}/u;
+const patronBanderaDeRonda = new RegExp(
+  String.raw`([\p{Regional_Indicator}]{2}|🌐|${patronBanderaSubdivision.source})\s*\d{1,3}`,
+  "gu"
+);
+
 function analizarResultado(texto) {
 
   const scoreMatch =
@@ -5624,8 +5630,9 @@ if (
     "No se pudieron interpretar las 5 rondas."
   );
 }
+  const lineaBanderas = lineaRondas.replace(/[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFE0E\uFE0F\uFEFF]/gu, "");
   const banderas =
-  [...lineaRondas.matchAll(/([\p{Regional_Indicator}]{2}|🌐)\s*\d{1,3}/gu)]
+  [...lineaBanderas.matchAll(patronBanderaDeRonda)]
     .map(resultado => resultado[1]);
 
 const tieneBanderas = banderas.length === 5;
@@ -5969,6 +5976,29 @@ manualText.addEventListener("paste", () => {
 });
   
 
+async function guardarBanderasResultado({ fechaSQL: fecha, tieneBanderas, banderas }) {
+  try {
+    if (!tieneBanderas) {
+      const { data, error } = await supabaseClient.from("rondas_dia")
+        .select("fecha").eq("fecha", fecha).maybeSingle();
+      if (error) throw error;
+      return data ? "" : "No se detectaron las cinco banderas y la ronda del día sigue sin registrar.";
+    }
+
+    const [pais_1, pais_2, pais_3, pais_4, pais_5] = banderas;
+    const { error } = await supabaseClient.from("rondas_dia")
+      .upsert({ fecha, pais_1, pais_2, pais_3, pais_4, pais_5 }, {
+        onConflict: "fecha",
+        ignoreDuplicates: true
+      });
+    if (error) throw error;
+    return "";
+  } catch (error) {
+    console.error("Error guardando o comprobando las banderas del día:", error);
+    return "No se pudo guardar o comprobar la ronda de banderas.";
+  }
+}
+
 saveResultButton.addEventListener(
   "click",
   async () => {
@@ -6087,11 +6117,9 @@ if (
   texto_original: resultadoPendiente.textoOriginal
 });
 
-    saveResultButton.disabled = false;
-    saveResultButton.textContent =
-      "Guardar resultado";
-
     if (error) {
+      saveResultButton.disabled = false;
+      saveResultButton.textContent = "Guardar resultado";
 
       mostrarMensaje(
         "No se pudo guardar el resultado.",
@@ -6100,25 +6128,7 @@ if (
 
       return;
     }
-if (resultadoPendiente.tieneBanderas) {
-
-  await supabaseClient
-    .from("rondas_dia")
-    .upsert(
-      {
-        fecha: resultadoPendiente.fechaSQL,
-        pais_1: resultadoPendiente.banderas[0],
-        pais_2: resultadoPendiente.banderas[1],
-        pais_3: resultadoPendiente.banderas[2],
-        pais_4: resultadoPendiente.banderas[3],
-        pais_5: resultadoPendiente.banderas[4]
-      },
-      {
-        onConflict: "fecha",
-        ignoreDuplicates: true
-      }
-    );
-}
+    const avisoBanderas = await guardarBanderasResultado(resultadoPendiente);
     confirmationCard
       .classList
       .add("hidden");
@@ -6128,9 +6138,12 @@ if (resultadoPendiente.tieneBanderas) {
     mostrarMensaje(
       "✅ Resultado guardado: "
       + resultadoPendiente.score
-      + " puntos.",
-      "success"
+      + " puntos."
+      + (avisoBanderas ? " " + avisoBanderas : ""),
+      avisoBanderas ? "error" : "success"
     );
+    saveResultButton.disabled = false;
+    saveResultButton.textContent = "Guardar resultado";
 
     const nombreJugador = jugadorActual.alias || jugadorActual.nombre;
     const esDobleRecord = esNuevoRecord &&
@@ -6828,6 +6841,7 @@ textoRondas =
       const codigoPais =
         banderaACodigo(bandera);
 
+      const banderaSubdivision = bandera.match(patronBanderaSubdivision)?.[0] || "";
       
       const puntuacionColoreada =
         Number(puntosRonda) === 100
@@ -6857,7 +6871,7 @@ textoRondas =
              width:20%;
              white-space:nowrap;
              box-sizing:border-box;
-           ">${puntuacionColoreada}</span>`;
+           ">${banderaSubdivision ? `<span style="margin-right:1px;">${banderaSubdivision}</span>` : ""}${puntuacionColoreada}</span>`;
     })
     .filter(Boolean)
     .join("");
