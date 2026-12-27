@@ -1823,6 +1823,10 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       background: var(--chart-versus-a);
     }
 
+    .piramide-puestos-margen-maximo {
+      margin-inline-end: 8px;
+    }
+
     .piramide-puestos-escala {
       color: var(--text-muted);
       margin-bottom: 4px;
@@ -18713,7 +18717,9 @@ function dibujarPiramidePuestos(contenedor, jugadores, puestosPorJugador, totalJ
     const porcentajes = recuentos.map((cantidad, lado) => totales[lado] ? 100 * cantidad / totales[lado] : 0);
     return { puesto: i + 1, recuentos, porcentajes };
   });
-  const maximo = Math.max(0, ...filas.flatMap(({ porcentajes }) => porcentajes));
+  const mayorPorcentaje = Math.max(0, ...filas.flatMap(({ porcentajes }) => porcentajes));
+  const maximo = individual ? Math.min(100, Math.ceil(mayorPorcentaje * 11 / 10)) : mayorPorcentaje;
+  contenedor.classList.toggle("piramide-puestos-margen-maximo", individual && maximo === 100);
   const intervalos = 4;
   const marcas = Array.from({ length: intervalos + 1 }, (_, i) => maximo * i / intervalos);
   const formatoMarca = new Intl.NumberFormat("es-ES", { style: "percent", maximumFractionDigits: 2 });
