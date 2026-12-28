@@ -618,6 +618,32 @@ button.selector-tema {
 .soporte-dialog .community-messages li div { display:flex; justify-content:space-between; gap:6px; flex-wrap:wrap; }
 .soporte-dialog .community-body { white-space:pre-wrap; overflow-wrap:anywhere; }
 .soporte-dialog .community-unread, [data-mensajes-pendientes] { color:var(--text-amber); font-weight:700; }
+
+.inocentada-dialogo {
+  max-width: 380px;
+}
+
+.inocentada-clasificacion {
+  margin: 12px 0;
+  padding-left: 26px;
+}
+
+.inocentada-clasificacion li {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--divider);
+}
+
+.inocentada-clasificacion li > span {
+  display: inline-flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.inocentada-clasificacion strong {
+  white-space: nowrap;
+}
 .acciones-perfil-soporte {
   display:flex;
   flex-direction:column;
@@ -7051,11 +7077,114 @@ if (filaAnterior) {
 `;
 
     }).join("");
+  mostrarInocentadaAtlantida(hoy, data);
 }
 
+const fechaInocentadaAtlantida = "2026-12-28";
+const finInocentadaAtlantida = Date.parse("2026-12-29T00:00:00+01:00");
+const inocentadasVistas = new Set();
+let esperaInocentada;
 
+function mostrarInocentadaAtlantida(fecha, clasificacion) {
+  if (fecha !== fechaInocentadaAtlantida || fechaMadridISO() !== fecha ||
+      desplazamientoDia !== 0 || seccionInicioActiva !== "hoy" ||
+      !jornadaDesbloqueada() || !jugadorActual || document.hidden ||
+      history.state?.maptaosVista || history.state?.maptaosInfo) return;
 
-  
+  const clave = "maptaos-inocentada-atlantida-" + fecha + "-" + jugadorActual.id;
+  if (inocentadasVistas.has(clave)) return;
+  try {
+    if (localStorage.getItem(clave)) return;
+  } catch {
+    // La sesión actual sigue evitando repeticiones si el almacenamiento está bloqueado.
+  }
+
+  if (document.querySelector("#celebracion1000, #celebracionRecord")) {
+    clearTimeout(esperaInocentada);
+    esperaInocentada = setTimeout(() => mostrarInocentadaAtlantida(fecha, clasificacion), 12000);
+    return;
+  }
+  if (document.querySelector("dialog[open]")) return;
+
+  const dialogo = document.createElement("dialog");
+  if (typeof dialogo.showModal !== "function") return;
+  dialogo.className = "card soporte-dialog inocentada-dialogo";
+  dialogo.setAttribute("aria-labelledby", "inocentadaAtlantidaTitulo");
+  dialogo.innerHTML = `
+    <h2 id="inocentadaAtlantidaTitulo">🌍 ¡Sexta ronda desbloqueada!</h2>
+    <p>Localiza la Atlántida. Tienes 10 segundos.</p>
+    <ol class="inocentada-clasificacion" hidden></ol>
+    <div class="actions">
+      <button type="button" class="button button-primary">Ya la encontré</button>
+      <button type="button" class="button button-text">Saltar</button>
+    </div>
+  `;
+  const titulo = dialogo.querySelector("h2");
+  const texto = dialogo.querySelector("p");
+  const lista = dialogo.querySelector("ol");
+  const accion = dialogo.querySelector(".button-primary");
+  const cerrar = dialogo.querySelector(".button-text");
+  let temporizador;
+
+  function revelarBroma() {
+    clearTimeout(temporizador);
+    titulo.textContent = "😄 ¡Inocente!";
+    texto.textContent = "La Atlántida sigue sin aparecer. Tus puntos están a salvo.";
+    lista.hidden = true;
+    cerrar.hidden = true;
+    accion.textContent = "Ver clasificación real";
+    accion.onclick = () => dialogo.close();
+  }
+
+  function mostrarCaos() {
+    clearTimeout(temporizador);
+    titulo.textContent = "🏆 Clasificación de la Atlántida";
+    texto.textContent = "La sexta ronda ha revolucionado MapTaos.";
+    const nombres = clasificacion.map(fila => fila.alias || fila.nombre).filter(Boolean);
+    const elegidos = [];
+    while (nombres.length && elegidos.length < 4) {
+      elegidos.push(nombres.splice(Math.floor(Math.random() * nombres.length), 1)[0]);
+    }
+    elegidos.splice(2, 0, "🇦🇶 La Antártida");
+    lista.replaceChildren(...elegidos.map((nombre, i) => {
+      const fila = document.createElement("li");
+      const contenido = document.createElement("span");
+      const puntos = document.createElement("strong");
+      puntos.textContent = (1037 - 17 * i - (i ? Math.floor(Math.random() * 12) : 0)).toLocaleString("es-ES");
+      contenido.append(nombre, puntos);
+      fila.append(contenido);
+      return fila;
+    }));
+    lista.hidden = false;
+    accion.textContent = "¿Qué ha pasado?";
+    accion.onclick = revelarBroma;
+    temporizador = setTimeout(revelarBroma, 6500);
+  }
+
+  const caducidad = setTimeout(() => dialogo.close(), Math.max(0, finInocentadaAtlantida - Date.now()));
+  const comprobarFecha = () => {
+    if (fechaMadridISO() !== fecha) dialogo.close();
+  };
+  dialogo.addEventListener("close", () => {
+    clearTimeout(temporizador);
+    clearTimeout(caducidad);
+    document.removeEventListener("visibilitychange", comprobarFecha);
+    dialogo.remove();
+  }, { once: true });
+  accion.onclick = mostrarCaos;
+  cerrar.onclick = () => dialogo.close();
+  document.body.append(dialogo);
+  dialogo.showModal();
+  document.addEventListener("visibilitychange", comprobarFecha);
+  temporizador = setTimeout(mostrarCaos, 10000);
+  inocentadasVistas.add(clave);
+  try {
+    localStorage.setItem(clave, "1");
+  } catch {
+    // La sesión actual ya ha guardado que se mostró.
+  }
+}
+
 function celebrar1000Puntos(nombreJugador) {
   const anterior = document.getElementById("celebracion1000");
   if (anterior) anterior.remove();
