@@ -945,6 +945,23 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       #rankingRachas {
         padding: 8px;
       }
+
+      .ranking-rachas-valores {
+        display: grid;
+        grid-template-columns: repeat(2, 42px);
+        gap: 6px;
+        flex-shrink: 0;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .ranking-rachas-cabecera {
+        justify-content: end;
+        padding: 2px 0 6px;
+        border-bottom: 1px solid var(--divider);
+        font-size: 11px;
+        color: var(--text-secondary);
+      }
     
       #rankingClub100,
       #club100Resumen {
@@ -1883,6 +1900,8 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     }
 
     .piramide-puestos-fila > summary {
+      min-height: 16px;
+      line-height: 14px;
       cursor: pointer;
     }
 
@@ -1897,7 +1916,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
     .piramide-puestos-lado {
       display: flex;
-      height: 16px;
+      height: 12px;
     }
 
     .piramide-puestos-lado:first-child {
@@ -7823,10 +7842,6 @@ while (true) {
 // Fecha del juego: medianoche de Galicia
 const hoy = fechaMadridISO();
 
-const fechaAyer = new Date(
-  Date.parse(hoy + "T00:00:00Z") - 86400000
-).toISOString().slice(0, 10);
-
   // Agrupar resultados por jugador
   const resultadosPorJugador = new Map();
 
@@ -7846,40 +7861,7 @@ const fechaAyer = new Date(
     const partidas =
       resultadosPorJugador.get(jugador.id) || [];
 
-    let racha = 0;
-
-    if (partidas.length > 0) {
-
-      const ultimaFecha = partidas[0].fecha;
-
-      // La racha sigue vigente si jugó hoy o ayer
-      if (ultimaFecha === hoy || ultimaFecha === fechaAyer) {
-
-        racha = 1;
-
-        for (let i = 0; i < partidas.length - 1; i++) {
-
-          const fechaActual = Date.parse(
-            partidas[i].fecha + "T00:00:00Z"
-          );
-
-          const fechaAnterior = Date.parse(
-            partidas[i + 1].fecha + "T00:00:00Z"
-          );
-
-          const diferenciaDias =
-            Math.round(
-              (fechaActual - fechaAnterior) / 86400000
-            );
-
-          if (diferenciaDias === 1) {
-            racha++;
-          } else {
-            break;
-          }
-        }
-      }
-    }
+    const { rachaActual, mejorRacha } = calcularRachasPartidas(partidas, hoy);
 
     const puntuaciones = partidas
       .map(partida => Number(partida.final_score))
@@ -7894,13 +7876,14 @@ const fechaAyer = new Date(
     return {
       id: jugador.id,
       nombre: jugador.alias || jugador.nombre,
-      racha,
+      rachaActual,
+      mejorRacha,
       media,
       partidas: puntuaciones.length
     };
 
   }).sort((a, b) =>
-    b.racha - a.racha ||
+    b.rachaActual - a.rachaActual ||
     b.media - a.media ||
     a.nombre.localeCompare(b.nombre, "es")
   );
@@ -7911,13 +7894,14 @@ const fechaAyer = new Date(
     return;
   }
 
-  contenedor.innerHTML = clasificacion.map((jugador, indice) => {
+  contenedor.innerHTML = `
+    <div class="ranking-rachas-valores ranking-rachas-cabecera">
+      <span>Actual</span>
+      <span>Mejor</span>
+    </div>
+  ` + clasificacion.map((jugador, indice) => {
 
     const posicion = indice + 1;
-
-    const nombreParaClick = jugador.nombre
-      .replace(/\\/g, "\\\\")
-      .replace(/'/g, "\\'");
 
     return `
       <div style="
@@ -7965,12 +7949,10 @@ const fechaAyer = new Date(
 
           </span>
 
-          <strong class="puntuacion-ranking" style="
-            flex-shrink:0;
-            white-space:nowrap;
-          ">
-            🔥 ${jugador.racha}
-          </strong>
+          <div class="ranking-rachas-valores">
+            <strong class="puntuacion-ranking" aria-label="Racha actual: ${jugador.rachaActual} días">${jugador.rachaActual}</strong>
+            <strong class="puntuacion-ranking" aria-label="Mejor racha: ${jugador.mejorRacha} días">${jugador.mejorRacha}</strong>
+          </div>
 
         </div>
 
@@ -14876,7 +14858,7 @@ profileContent.innerHTML = `
         <dd>${rachaActual}</dd>
       </div>
       <div>
-        <dt title="Mejor racha histórica">Histórica</dt>
+        <dt title="Mejor racha histórica">Mejor</dt>
         <dd>${mejorRacha}</dd>
       </div>
     </dl>
