@@ -2951,6 +2951,28 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
   color:var(--text-body);
   text-align:left;
 }
+
+.perfil-racha-resumen {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  margin:4px 0 0;
+}
+
+.perfil-racha-resumen > div + div {
+  border-inline-start:1px solid var(--divider);
+}
+
+.perfil-racha-resumen dt {
+  color:var(--text-secondary);
+  font-size:10px;
+}
+
+.perfil-racha-resumen dd {
+  margin:0;
+  font-size:19px;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+}
 </style>
 
     
@@ -14398,28 +14420,7 @@ const fechaMejor =
 const ultimo =
     Number(resultados[resultados.length - 1].final_score);
 
-let racha = 1;
-
-for (let i = resultados.length - 1; i > 0; i--) {
-
-    const fechaActual =
-        new Date(resultados[i].fecha + "T00:00:00");
-
-    const fechaAnterior =
-        new Date(resultados[i - 1].fecha + "T00:00:00");
-
-    const diferenciaDias =
-        Math.round(
-            (fechaActual - fechaAnterior) /
-            (1000 * 60 * 60 * 24)
-        );
-
-    if (diferenciaDias === 1) {
-        racha++;
-    } else {
-        break;
-    }
-}
+const { rachaActual, mejorRacha } = calcularRachasPartidas(resultados, hoy);
 
 let rondasHoyTexto = "";
 
@@ -14785,7 +14786,7 @@ profileContent.innerHTML = `
     </div>
 
     <div style="min-width:0;">
-      <div style="font-size:13px;color:var(--text-secondary);">Mejor</div>
+      <div style="font-size:13px;color:var(--text-secondary);">Récord</div>
       <div style="font-size:21px;font-weight:700;">
         ${mejorMes ?? "—"}
       </div>
@@ -14869,9 +14870,16 @@ profileContent.innerHTML = `
          style="white-space:nowrap;">
       🔥 Racha
     </div>
-    <div style="font-size:21px;font-weight:700;">
-      ${racha}
-    </div>
+    <dl class="perfil-racha-resumen">
+      <div>
+        <dt>Actual</dt>
+        <dd>${rachaActual}</dd>
+      </div>
+      <div>
+        <dt title="Mejor racha histórica">Histórica</dt>
+        <dd>${mejorRacha}</dd>
+      </div>
+    </dl>
     <div style="font-size:13px;color:var(--text-secondary);">
       días
     </div>
@@ -14888,7 +14896,7 @@ profileContent.innerHTML = `
   ">
     <div class="titulo-estadistica"
          style="white-space:nowrap;">
-      🏆 Mejor
+      🏆 Récord
     </div>
     <div style="font-size:21px;font-weight:700;">
       ${mejor}
@@ -18615,6 +18623,23 @@ async function obtenerDatosVersus() {
   };
 }
 
+function calcularRachasPartidas(partidas, hoy) {
+  const diaMs = 86400000;
+  let ultimoDia = NaN;
+  let racha = 0;
+  let mejorRacha = 0;
+  const fechas = new Set(partidas.map(fila => fila.fecha)
+    .filter(fecha => fecha >= FECHA_INICIO_DISTRIBUCION && fecha <= hoy));
+  for (const fecha of [...fechas].sort()) {
+    const dia = Date.parse(fecha);
+    racha = dia - ultimoDia === diaMs ? racha + 1 : 1;
+    mejorRacha = Math.max(mejorRacha, racha);
+    ultimoDia = dia;
+  }
+  const rachaActual = Date.parse(hoy) - ultimoDia <= diaMs ? racha : 0;
+  return { rachaActual, mejorRacha };
+}
+
 function resultadosJugadorVersus(jugador, datos) {
   const { id } = jugador;
   const esDelJugador = fila => String(fila.jugador_id) === String(id);
@@ -18626,17 +18651,7 @@ function resultadosJugadorVersus(jugador, datos) {
   const posibles = [...participacion.values()].reduce((suma, mes) => suma + mes.posibles, 0);
   const meses = calcularMediasMensuales(partidas);
 
-  const diaMs = 86400000;
-  let ultimoDia = NaN;
-  let racha = 0;
-  let mejorRacha = 0;
-  for (const fecha of new Set(partidas.map(fila => fila.fecha))) {
-    const dia = Date.parse(fecha);
-    racha = dia - ultimoDia === diaMs ? racha + 1 : 1;
-    mejorRacha = Math.max(mejorRacha, racha);
-    ultimoDia = dia;
-  }
-  const rachaActual = Date.parse(datos.hoy) - ultimoDia <= diaMs ? racha : 0;
+  const { rachaActual, mejorRacha } = calcularRachasPartidas(partidas, datos.hoy);
 
   const diaria = datos.diarias.get(String(id));
   const diarias = diaria ? [diaria.oro, diaria.plata, diaria.bronce] : [0, 0, 0];
