@@ -1283,11 +1283,11 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
         white-space: nowrap;
       }
 
-      .grupo-extremos-mayor dd {
+      .grupo-extremos-par > div:first-child dd {
         color: var(--text-positive);
       }
 
-      .grupo-extremos-menor dd {
+      .grupo-extremos-par > div:last-child dd {
         color: var(--text-negative);
       }
 
@@ -19505,13 +19505,14 @@ function calcularExtremosDiariosGrupo(resultados) {
     { titulo: "Diferencia entre máximo y mínimo", icono: '<span aria-hidden="true">↕️</span>', campo: "diferencia", dias: conDiferencia, mayor: "Mayor", menor: "Menor" },
     { titulo: "Rondas de 100", icono: '<span class="distintivo-ronda-100" aria-hidden="true">100</span>', campo: "rondas100", dias: conRondas, mayor: "Más", menor: "Menos" },
     { titulo: "Media del grupo", icono: '<span aria-hidden="true">📊</span>', campo: "media", dias: resumen, mayor: "Mejor", menor: "Peor" }
-  ].map(({ titulo, icono, campo, dias, mayor, menor }) => ({
-    titulo, icono, campo,
-    listas: [
-      { titulo: mayor, clase: "grupo-extremos-mayor", filas: elegir(dias, campo, -1) },
-      { titulo: menor, clase: "grupo-extremos-menor", filas: elegir(dias, campo, 1) }
-    ]
-  }));
+  ].map(({ titulo, icono, campo, dias, mayor, menor }) => {
+    const listas = [
+      { titulo: mayor, filas: elegir(dias, campo, -1) },
+      { titulo: menor, filas: elegir(dias, campo, 1) }
+    ];
+    if (campo === "diferencia") listas.reverse();
+    return { titulo, icono, campo, listas };
+  });
 }
 
 async function cargarExtremosDiariosGrupo(resultados, hoy) {
@@ -19536,8 +19537,8 @@ async function cargarExtremosDiariosGrupo(resultados, hoy) {
           <section>
             <h3>${icono} ${titulo}</h3>
             <div class="grupo-extremos-par">
-              ${listas.map(({ titulo, clase, filas }) => `
-                <div class="${clase}">
+              ${listas.map(({ titulo, filas }) => `
+                <div>
                   <h4>${titulo}</h4>
                   ${filas.length ? `
                     <dl>${filas.map(dia => `
