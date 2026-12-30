@@ -19527,8 +19527,7 @@ async function cargarExtremosDiariosGrupo(resultados, hoy) {
     const formatoFecha = new Intl.DateTimeFormat("es-ES", {
       day: "2-digit", month: "2-digit", year: "2-digit", timeZone: "UTC"
     });
-    const formatoMedia = new Intl.NumberFormat("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-    const formatoEntero = new Intl.NumberFormat("es-ES");
+    const formatoEntero = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0 });
     const incluyeHoy = listas.some(lista => lista.filas.some(dia => dia.fecha === hoy));
     contenedor.innerHTML = `
       <p class="perfil-estadistica-nota">Desde el 1/10/2026${incluyeHoy ? " · * Hoy, provisional" : ""}</p>
@@ -19544,7 +19543,7 @@ async function cargarExtremosDiariosGrupo(resultados, hoy) {
                     <dl>${filas.map(dia => `
                       <div>
                         <dt><time datetime="${dia.fecha}">${formatoFecha.format(new Date(dia.fecha))}</time>${dia.fecha === hoy ? "*" : ""}</dt>
-                        <dd>${(campo === "media" ? formatoMedia : formatoEntero).format(dia[campo])}</dd>
+                        <dd>${formatoEntero.format(dia[campo])}</dd>
                       </div>
                     `).join("")}</dl>
                   ` : '<p class="perfil-estadistica-nota">Sin datos suficientes.</p>'}
