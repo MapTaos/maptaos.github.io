@@ -1089,6 +1089,25 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
         text-align: left;
       }
 
+      .selector-fecha-hoy {
+        display: flex;
+        justify-content: center;
+        margin-bottom: 8px;
+      }
+
+      #fechaClasificacionHoy {
+        box-sizing: border-box;
+        width: min(100%, 172px);
+        margin: 0;
+        padding: 5px 8px;
+        border: 1px solid var(--field-border);
+        border-radius: 8px;
+        background: var(--surface-subtle);
+        color: var(--text-strong);
+        font: inherit;
+        font-size: 16px;
+      }
+
       /* Ajustes específicos de las gráficas del grupo */
       #seccionEstadisticasGrupo > .grupo-evolucion {
         padding: 8px;
@@ -3950,6 +3969,10 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     </span>
   </h2>
 
+  <div class="selector-fecha-hoy">
+    <input type="date" id="fechaClasificacionHoy" aria-label="Fecha de la clasificación">
+  </div>
+
   <!-- NAVEGACIÓN POR DÍAS -->
   <div style="
   display:flex;
@@ -6615,6 +6638,7 @@ setInterval(() => {
 
 
 let desplazamientoDia = 0;
+const selectorFechaHoy = document.getElementById("fechaClasificacionHoy");
   
 function mostrarDiferenciaPuntuaciones(id, valores) {
   const salida = document.getElementById(id);
@@ -6659,6 +6683,11 @@ async function cargarRankingHoy(estadoConfirmado) {
     ).padStart(2, "0")}-${String(
       fechaSeleccionada.getDate()
     ).padStart(2, "0")}`;
+
+  selectorFechaHoy.min = FECHA_INICIO_DISTRIBUCION;
+  selectorFechaHoy.max = fechaActual;
+  selectorFechaHoy.value = hoy;
+  document.getElementById("btnDiaAnterior").disabled = hoy <= FECHA_INICIO_DISTRIBUCION;
   
 const tituloRankingHoy =
   document.getElementById("tituloRankingHoy");
@@ -6834,8 +6863,9 @@ if (error) {
 if (!data || data.length === 0) {
 
   salidaRondas100.textContent = "0";
-  rankingHoy.innerHTML =
-    "Todavía no hay resultados hoy.";
+  rankingHoy.textContent = hoy === fechaActual
+    ? "Todavía no hay resultados hoy."
+    : "No hay resultados para esa fecha.";
 
   const contenedorMedias =
     document.getElementById("mediasRondasHoy");
@@ -19597,6 +19627,15 @@ document
     desplazamientoDia--;
     await cargarRankingHoy();
   });
+
+selectorFechaHoy.addEventListener("change", async () => {
+  const dia = selectorFechaHoy.valueAsNumber;
+  const hoy = Date.parse(fechaMadridISO());
+  if (Number.isFinite(dia) && dia >= Date.parse(FECHA_INICIO_DISTRIBUCION) && dia <= hoy) {
+    desplazamientoDia = (dia - hoy) / 86400000;
+  }
+  await cargarRankingHoy();
+});
 
 document
   .getElementById("btnDiaActual")
