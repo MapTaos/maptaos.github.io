@@ -1193,7 +1193,6 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
 
       .grupo-extremos-diarios {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 8px;
         margin-top: 8px;
       }
@@ -1207,13 +1206,25 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
         color: var(--text-body);
       }
 
-      .grupo-extremos-diarios section:first-child {
-        grid-column: 1 / -1;
+      .grupo-extremos-diarios h3 {
+        margin: 0 0 8px;
+        font-size: 13px;
       }
 
-      .grupo-extremos-diarios h3 {
-        margin: 0 0 5px;
-        font-size: 13px;
+      .grupo-extremos-par {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .grupo-extremos-par > div + div {
+        border-inline-start: 1px solid var(--divider);
+        padding-inline-start: 12px;
+      }
+
+      .grupo-extremos-par h4 {
+        margin: 0 0 3px;
+        font-size: 12px;
       }
 
       .grupo-extremos-diarios dl {
@@ -1237,6 +1248,14 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
         margin: 0;
         font-weight: 700;
         white-space: nowrap;
+      }
+
+      .grupo-extremos-mayor dd {
+        color: var(--text-positive);
+      }
+
+      .grupo-extremos-menor dd {
+        color: var(--text-negative);
       }
 
       /* Navegación mensual de Evolución del grupo */
@@ -19438,20 +19457,26 @@ function calcularExtremosDiariosGrupo(resultados) {
     orden * (a[campo] - b[campo]) || b.fecha.localeCompare(a.fecha)
   ).slice(0, 5);
 
+  const conDiferencia = resumen.filter(dia => dia.partidas >= 2);
   return [
-    { titulo: "Menor diferencia entre máximo y mínimo", campo: "diferencia", filas: elegir(resumen.filter(dia => dia.partidas >= 2), "diferencia", 1) },
-    { titulo: "Más rondas de 100", campo: "rondas100", filas: elegir(conRondas, "rondas100", -1) },
-    { titulo: "Menos rondas de 100", campo: "rondas100", filas: elegir(conRondas, "rondas100", 1) },
-    { titulo: "Mejor media", campo: "media", filas: elegir(resumen, "media", -1) },
-    { titulo: "Peor media", campo: "media", filas: elegir(resumen, "media", 1) }
-  ];
+    { titulo: "Diferencia entre máximo y mínimo", icono: '<span aria-hidden="true">↕️</span>', campo: "diferencia", dias: conDiferencia, mayor: "Mayor", menor: "Menor" },
+    { titulo: "Rondas de 100", icono: '<span class="distintivo-ronda-100" aria-hidden="true">100</span>', campo: "rondas100", dias: conRondas, mayor: "Más", menor: "Menos" },
+    { titulo: "Media del grupo", icono: '<span aria-hidden="true">📊</span>', campo: "media", dias: resumen, mayor: "Mejor", menor: "Peor" }
+  ].map(({ titulo, icono, campo, dias, mayor, menor }) => ({
+    titulo, icono, campo,
+    listas: [
+      { titulo: mayor, clase: "grupo-extremos-mayor", filas: elegir(dias, campo, -1) },
+      { titulo: menor, clase: "grupo-extremos-menor", filas: elegir(dias, campo, 1) }
+    ]
+  }));
 }
 
 async function cargarExtremosDiariosGrupo(resultados, hoy) {
   const contenedor = document.getElementById("grupoExtremosDiarios");
   contenedor.textContent = "Cargando estadísticas diarias…";
   try {
-    const listas = calcularExtremosDiariosGrupo(await resultados);
+    const grupos = calcularExtremosDiariosGrupo(await resultados);
+    const listas = grupos.flatMap(grupo => grupo.listas);
     if (!listas.some(lista => lista.filas.length)) {
       contenedor.textContent = "Todavía no hay resultados del grupo.";
       return;
@@ -19465,17 +19490,24 @@ async function cargarExtremosDiariosGrupo(resultados, hoy) {
     contenedor.innerHTML = `
       <p class="perfil-estadistica-nota">Desde el 1/10/2026${incluyeHoy ? " · * Hoy, provisional" : ""}</p>
       <div class="grupo-extremos-diarios">
-        ${listas.map(({ titulo, campo, filas }) => `
+        ${grupos.map(({ titulo, icono, campo, listas }) => `
           <section>
-            <h3>${titulo}</h3>
-            ${filas.length ? `
-              <dl>${filas.map(dia => `
-                <div>
-                  <dt><time datetime="${dia.fecha}">${formatoFecha.format(new Date(dia.fecha))}</time>${dia.fecha === hoy ? "*" : ""}</dt>
-                  <dd>${(campo === "media" ? formatoMedia : formatoEntero).format(dia[campo])}</dd>
+            <h3>${icono} ${titulo}</h3>
+            <div class="grupo-extremos-par">
+              ${listas.map(({ titulo, clase, filas }) => `
+                <div class="${clase}">
+                  <h4>${titulo}</h4>
+                  ${filas.length ? `
+                    <dl>${filas.map(dia => `
+                      <div>
+                        <dt><time datetime="${dia.fecha}">${formatoFecha.format(new Date(dia.fecha))}</time>${dia.fecha === hoy ? "*" : ""}</dt>
+                        <dd>${(campo === "media" ? formatoMedia : formatoEntero).format(dia[campo])}</dd>
+                      </div>
+                    `).join("")}</dl>
+                  ` : '<p class="perfil-estadistica-nota">Sin datos suficientes.</p>'}
                 </div>
-              `).join("")}</dl>
-            ` : '<p class="perfil-estadistica-nota">Sin datos suficientes.</p>'}
+              `).join("")}
+            </div>
           </section>
         `).join("")}
       </div>
