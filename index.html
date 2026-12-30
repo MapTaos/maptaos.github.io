@@ -1071,7 +1071,7 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
         padding-top: 10px;
       }
 
-      .home-section-title.cabecera-hoy {
+      .cabecera-hoy {
         display: flex;
         justify-content: space-between;
         align-items: flex-start;
@@ -1090,22 +1090,36 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       }
 
       .selector-fecha-hoy {
-        display: flex;
-        justify-content: center;
-        margin-bottom: 8px;
+        display: grid;
+        justify-items: start;
+        min-width: 0;
+        gap: 2px;
+      }
+
+      .selector-fecha-hoy .home-section-title {
+        margin: 0;
       }
 
       #fechaClasificacionHoy {
         box-sizing: border-box;
-        width: min(100%, 172px);
+        width: min(100%, 136px);
         margin: 0;
-        padding: 5px 8px;
-        border: 1px solid var(--field-border);
-        border-radius: 8px;
-        background: var(--surface-subtle);
-        color: var(--text-strong);
+        padding: 1px 2px;
+        border: 1px solid transparent;
+        border-radius: 4px;
+        background: transparent;
+        color: var(--text-muted);
         font: inherit;
-        font-size: 16px;
+        font-size: 14px;
+      }
+
+      #fechaClasificacionHoy:focus-visible {
+        outline: 1px solid var(--text-link);
+        outline-offset: 1px;
+      }
+
+      #fechaClasificacionHoy::-webkit-calendar-picker-indicator {
+        opacity: .6;
       }
 
       /* Ajustes específicos de las gráficas del grupo */
@@ -3951,8 +3965,11 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
     
 <div class="card" id="seccionHoy">
 
-  <h2 class="home-section-title cabecera-hoy">
-    <span id="tituloRankingHoy">Clasificación de hoy</span>
+  <div class="cabecera-hoy">
+    <div class="selector-fecha-hoy">
+      <h2 id="tituloRankingHoy" class="home-section-title">Clasificación de hoy</h2>
+      <input type="date" id="fechaClasificacionHoy" aria-label="Fecha de la clasificación">
+    </div>
    
     <span class="indicadores-clasificacion indicadores-hoy">
       <span style="text-align:center;">👥</span>
@@ -3967,10 +3984,6 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
       <span class="distintivo-ronda-100" aria-hidden="true" style="justify-self:center;">100</span>
       <output id="totalRondas100Hoy" aria-label="Rondas de 100" title="Rondas de 100">—</output>
     </span>
-  </h2>
-
-  <div class="selector-fecha-hoy">
-    <input type="date" id="fechaClasificacionHoy" aria-label="Fecha de la clasificación">
   </div>
 
   <!-- NAVEGACIÓN POR DÍAS -->
