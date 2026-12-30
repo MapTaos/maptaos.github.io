@@ -1191,6 +1191,54 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
         white-space: nowrap;
       }
 
+      .grupo-extremos-diarios {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 8px;
+      }
+
+      .grupo-extremos-diarios section {
+        min-width: 0;
+        padding: 8px;
+        border: 1px solid var(--divider);
+        border-radius: 8px;
+        background: var(--surface-subtle);
+        color: var(--text-body);
+      }
+
+      .grupo-extremos-diarios section:first-child {
+        grid-column: 1 / -1;
+      }
+
+      .grupo-extremos-diarios h3 {
+        margin: 0 0 5px;
+        font-size: 13px;
+      }
+
+      .grupo-extremos-diarios dl {
+        margin: 0;
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .grupo-extremos-diarios dl > div {
+        display: flex;
+        justify-content: space-between;
+        gap: 4px;
+        padding: 4px 0;
+      }
+
+      .grupo-extremos-diarios dl > div + div {
+        border-top: 1px solid var(--divider);
+      }
+
+      .grupo-extremos-diarios dd {
+        margin: 0;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+
       /* Navegación mensual de Evolución del grupo */
       #navegacionMesEvolucionGrupo {
         justify-content: center;
@@ -4345,6 +4393,11 @@ body:has(#profileView:not(.hidden)) #selectorTemaPrincipal {
   </div>
   
 </div>
+
+<section class="perfil-tarjeta-estadisticas grupo-tarjeta-estadisticas" aria-labelledby="grupoExtremosDiariosTitulo">
+  <h2 id="grupoExtremosDiariosTitulo" class="home-section-title">📊 Extremos diarios del grupo</h2>
+  <div id="grupoExtremosDiarios" aria-live="polite">Cargando estadísticas diarias…</div>
+</section>
 
   <!-- EVOLUCIÓN -->
  
@@ -13520,7 +13573,7 @@ async function obtenerResultadosGrupo(hoy) {
 
     const { data, error } = await supabaseClient
       .from("resultados")
-      .select("fecha, final_score, jugador_id")
+      .select("fecha, final_score, jugador_id, ronda_1, ronda_2, ronda_3, ronda_4, ronda_5")
       .gte("fecha", FECHA_INICIO_DISTRIBUCION)
       .lte("fecha", hoy)
       .order("fecha", { ascending: true })
@@ -19357,6 +19410,82 @@ document.getElementById("btnVersus").addEventListener("click", abrirVersus);
 
 let resultadosGrupoActuales = null;
 
+function calcularExtremosDiariosGrupo(resultados) {
+  const dias = new Map();
+  for (const { fecha, final_score, ronda_1, ronda_2, ronda_3, ronda_4, ronda_5 } of resultados) {
+    const puntos = Number(final_score);
+    if (!fecha || final_score == null || final_score === "" || !Number.isFinite(puntos)) continue;
+    if (!dias.has(fecha)) {
+      dias.set(fecha, { fecha, partidas: 0, suma: 0, minimo: puntos, maximo: puntos, rondasRegistradas: 0, rondas100: 0 });
+    }
+    const dia = dias.get(fecha);
+    dia.partidas++;
+    dia.suma += puntos;
+    dia.minimo = Math.min(dia.minimo, puntos);
+    dia.maximo = Math.max(dia.maximo, puntos);
+    for (const ronda of [ronda_1, ronda_2, ronda_3, ronda_4, ronda_5]) {
+      if (ronda == null || ronda === "" || !Number.isFinite(Number(ronda))) continue;
+      dia.rondasRegistradas++;
+      if (Number(ronda) === 100) dia.rondas100++;
+    }
+  }
+
+  const resumen = [...dias.values()].map(dia => ({
+    ...dia, diferencia: dia.maximo - dia.minimo, media: dia.suma / dia.partidas
+  }));
+  const conRondas = resumen.filter(dia => dia.rondasRegistradas > 0);
+  const elegir = (filas, campo, orden) => [...filas].sort((a, b) =>
+    orden * (a[campo] - b[campo]) || b.fecha.localeCompare(a.fecha)
+  ).slice(0, 5);
+
+  return [
+    { titulo: "Menor diferencia entre máximo y mínimo", campo: "diferencia", filas: elegir(resumen.filter(dia => dia.partidas >= 2), "diferencia", 1) },
+    { titulo: "Más rondas de 100", campo: "rondas100", filas: elegir(conRondas, "rondas100", -1) },
+    { titulo: "Menos rondas de 100", campo: "rondas100", filas: elegir(conRondas, "rondas100", 1) },
+    { titulo: "Mejor media", campo: "media", filas: elegir(resumen, "media", -1) },
+    { titulo: "Peor media", campo: "media", filas: elegir(resumen, "media", 1) }
+  ];
+}
+
+async function cargarExtremosDiariosGrupo(resultados, hoy) {
+  const contenedor = document.getElementById("grupoExtremosDiarios");
+  contenedor.textContent = "Cargando estadísticas diarias…";
+  try {
+    const listas = calcularExtremosDiariosGrupo(await resultados);
+    if (!listas.some(lista => lista.filas.length)) {
+      contenedor.textContent = "Todavía no hay resultados del grupo.";
+      return;
+    }
+    const formatoFecha = new Intl.DateTimeFormat("es-ES", {
+      day: "2-digit", month: "2-digit", year: "2-digit", timeZone: "UTC"
+    });
+    const formatoMedia = new Intl.NumberFormat("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const formatoEntero = new Intl.NumberFormat("es-ES");
+    const incluyeHoy = listas.some(lista => lista.filas.some(dia => dia.fecha === hoy));
+    contenedor.innerHTML = `
+      <p class="perfil-estadistica-nota">Desde el 1/10/2026${incluyeHoy ? " · * Hoy, provisional" : ""}</p>
+      <div class="grupo-extremos-diarios">
+        ${listas.map(({ titulo, campo, filas }) => `
+          <section>
+            <h3>${titulo}</h3>
+            ${filas.length ? `
+              <dl>${filas.map(dia => `
+                <div>
+                  <dt><time datetime="${dia.fecha}">${formatoFecha.format(new Date(dia.fecha))}</time>${dia.fecha === hoy ? "*" : ""}</dt>
+                  <dd>${(campo === "media" ? formatoMedia : formatoEntero).format(dia[campo])}</dd>
+                </div>
+              `).join("")}</dl>
+            ` : '<p class="perfil-estadistica-nota">Sin datos suficientes.</p>'}
+          </section>
+        `).join("")}
+      </div>
+    `;
+  } catch (error) {
+    console.error("Error al cargar los extremos diarios del grupo:", error);
+    contenedor.textContent = "No se pudieron cargar las estadísticas diarias.";
+  }
+}
+
 async function cargarGraficasPuntuacionGrupo(resultados) {
   const mediaMensual = document.getElementById("grupoMediaMensual");
   const evolucion = document.getElementById("graficaEvolucionGrupo");
@@ -19388,6 +19517,7 @@ document.getElementById("btnEstadisticasGrupo").addEventListener("click", async 
   const resultados = obtenerResultadosGrupo(hoy);
   await Promise.all([
     cargarParticipacionGrupo(resultados, hoy),
+    cargarExtremosDiariosGrupo(resultados, hoy),
     cargarGraficasPuntuacionGrupo(resultados),
     cargarContinentesGrupo(),
     cargarDificultadPaises()
