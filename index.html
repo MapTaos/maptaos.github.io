@@ -18014,6 +18014,34 @@ async function cargarAdminJugadores() {
     return;
   }
 
+  const ultimosRegistros = new Map();
+  let fechasDisponibles = true;
+  try {
+    const resultados = await obtenerFilasPaginadas(() => supabaseClient.from("resultados")
+      .select("jugador_id, created_at")
+      .not("created_at", "is", null)
+      .order("created_at", { ascending: false })
+      .order("id"));
+
+    for (const { jugador_id, created_at } of resultados) {
+      const id = String(jugador_id);
+      if (!ultimosRegistros.has(id)) ultimosRegistros.set(id, new Date(created_at));
+    }
+  } catch (error) {
+    console.error("Error cargando las fechas de los últimos resultados:", error);
+    fechasDisponibles = false;
+  }
+
+  const formatoUltimoRegistro = new Intl.DateTimeFormat("es-ES", {
+    timeZone: "Europe/Madrid",
+    day: "2-digit",
+    month: "2-digit",
+    year: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+  });
+
   const escaparHTML = valor => String(valor ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -18031,12 +18059,18 @@ async function cargarAdminJugadores() {
         })
       : "—";
 
+    const registro = ultimosRegistros.get(String(jugador.id));
+    const ultimoRegistro = !fechasDisponibles
+      ? "No disponible"
+      : registro ? formatoUltimoRegistro.format(registro) : "—";
+
     return `
       <tr style="border-bottom:1px solid var(--divider);">
         <td style="padding:8px 5px;">${escaparHTML(jugador.id)}</td>
         <td class="${claseNombreJugador(jugador.id)}" style="padding:8px 5px;">${escaparHTML(jugador.nombre)}</td>
         <td class="${claseNombreJugador(jugador.id)}" style="padding:8px 5px;">${escaparHTML(jugador.alias)}</td>
         <td style="padding:8px 5px;white-space:nowrap;">${fechaAlta}</td>
+        <td style="padding:8px 5px;white-space:nowrap;">${ultimoRegistro}</td>
         <td style="padding:8px 5px;">
           ${jugador.activo === true
             ? "Activo"
@@ -18089,6 +18123,7 @@ async function cargarAdminJugadores() {
             <th style="padding:8px 5px;">Nombre</th>
             <th style="padding:8px 5px;">Alias</th>
             <th style="padding:8px 5px;">Fecha de alta</th>
+            <th style="padding:8px 5px;" title="Fecha y hora en que se guardó el último resultado visible, en horario de Galicia">Último resultado</th>
             <th style="padding:8px 5px;">Estado</th>
             <th style="padding:8px 5px;text-align:center;">Último aviso visto</th>
             <th style="padding:8px 5px;text-align:center;">Password configurada</th>
